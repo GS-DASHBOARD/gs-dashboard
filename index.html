@@ -2727,7 +2727,7 @@ async function cargarModulosGestion(clientes, proyectos, proyectoInfo, clienteNo
     const fc = window.FACCOMPRA_CACHE[p.factura_compra_id];
     const docs = window.DOCS_POR_PAGO[p.id] || [];
     const comprobanteCell = docs.length > 0
-      ? docs.map(d => `<a href="${sb.storage.from('pagos-documentos').getPublicUrl(d.storage_path).data.publicUrl}" target="_blank" rel="noopener">${d.tipo}</a> <button class="btn ghost" onclick="eliminarDocumentoPago('${d.id}','${d.storage_path}')">✕</button>`).join('<br>')
+      ? docs.map(d => `<a href="#" onclick="abrirDocumentoStorage(event,'pagos-documentos','${d.storage_path}')">${d.tipo}</a> <button class="btn ghost" onclick="eliminarDocumentoPago('${d.id}','${d.storage_path}')">✕</button>`).join('<br>')
       : `<button class="btn ghost" onclick="toggleUploadComprobante('${p.id}')">Adjuntar</button>`;
     return `<tr id="pago-row-${p.id}">
       <td style="font-family:var(--mono)">${p.fecha||'—'}</td>
@@ -3632,7 +3632,7 @@ async function mostrarFichaActivo(id) {
       <div class="tbl-wrap"><table><thead><tr><th>Tipo</th><th>Archivo</th><th>Fecha</th><th>Subido por</th><th></th></tr></thead><tbody>
         ${(documentos||[]).map(d => `<tr>
           <td>${d.tipo}</td>
-          <td><a href="${sb.storage.from('activos-documentos').getPublicUrl(d.storage_path).data.publicUrl}" target="_blank" rel="noopener">${d.nombre_archivo}</a></td>
+          <td><a href="#" onclick="abrirDocumentoStorage(event,'activos-documentos','${d.storage_path}')">${d.nombre_archivo}</a></td>
           <td>${d.fecha}</td><td>${d.subido_por||'—'}</td>
           <td>${PUEDE_EDITAR.activos(ROL) ? `<button class="btn ghost" onclick="eliminarDocumentoActivo('${d.id}','${d.storage_path}')">✕</button>` : ''}</td>
         </tr>`).join('')}
@@ -3695,6 +3695,23 @@ async function asignarPlanAActivosSeleccionados() {
   verPlanMaestro(planId);
 }
 
+// Los buckets de documentos son privados (migración 20261103000001): la
+// URL pública ya no sirve el archivo. Se firma al hacer clic, no al
+// renderizar, para que un link no expire si la página queda abierta.
+// La pestaña se abre antes del await para que el bloqueador de popups no
+// la frene (window.open fuera del gesto del usuario se bloquea).
+async function abrirDocumentoStorage(ev, bucket, path) {
+  ev.preventDefault();
+  const w = window.open('', '_blank');
+  const { data, error } = await sb.storage.from(bucket).createSignedUrl(path, 60);
+  if (error || !data) {
+    if (w) w.close();
+    return alert('No se pudo abrir el documento: ' + (error ? error.message : 'sin URL'));
+  }
+  if (w) { w.opener = null; w.location.href = data.signedUrl; }
+  else location.href = data.signedUrl;
+}
+
 async function subirDocumentoActivo() {
   const activoId = window.DOCUMENTOS_FICHA_ACTIVO_ID;
   const tipo = document.getElementById('doc-act-tipo').value;
@@ -3745,7 +3762,7 @@ async function renderDocumentosOT(otId) {
   const { data: documentos } = await sb.from('documentos_ot').select('*').eq('ot_id', otId).order('fecha', {ascending:false});
   document.getElementById('tbl-ot-documentos').innerHTML = (documentos||[]).map(d => `<tr>
       <td>${d.tipo}</td>
-      <td><a href="${sb.storage.from('ot-documentos').getPublicUrl(d.storage_path).data.publicUrl}" target="_blank" rel="noopener">${d.nombre_archivo}</a></td>
+      <td><a href="#" onclick="abrirDocumentoStorage(event,'ot-documentos','${d.storage_path}')">${d.nombre_archivo}</a></td>
       <td>${d.fecha}</td><td>${d.subido_por||'—'}</td>
       <td><button class="btn ghost" onclick="eliminarDocumentoOT('${d.id}','${d.storage_path}')">✕</button></td>
     </tr>`).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:20px">Sin documentos cargados</td></tr>';

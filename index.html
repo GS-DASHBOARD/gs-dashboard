@@ -206,6 +206,19 @@ tr:hover td{background:var(--bg)}
 .empty b{display:block;color:var(--txt);font-size:13.5px;margin-bottom:6px}
 .btn{all:unset;background:var(--txt);color:#fff;font-size:12px;font-weight:600;padding:9px 16px;border-radius:7px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 .btn:hover{opacity:0.85}
+.firma-bloque{border:1px solid var(--b2);border-radius:8px;padding:10px;margin-bottom:10px;background:var(--bg);max-width:560px}
+.firma-cab{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;font-weight:600;margin-bottom:8px}
+.firma-cab select,.firma-cab input{padding:7px 9px;border:1px solid var(--b2);border-radius:6px;background:#fff;font:inherit;font-weight:400;min-width:0;flex:1 1 140px}
+.firma-pad{display:block;width:100%;height:160px;background:#fff;border:1px dashed #b5b2a8;border-radius:6px;touch-action:none;cursor:crosshair}
+.firma-pie{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;font-size:11px;color:var(--muted)}
+.firma-link{all:unset;color:#3b4cca;font-size:12px;cursor:pointer;text-decoration:underline}
+.firma-nota{font-size:12px;color:var(--muted);margin:2px 0 10px}
+.firma-item{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--b1)}
+.firma-item:last-child{border-bottom:none}
+.firma-img{width:220px;max-width:100%;height:90px;border:1px solid var(--b1);border-radius:6px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.firma-img img{max-width:100%;max-height:100%}
+.firma-datos{flex:1;min-width:200px;font-size:13px}
+.firma-meta{font-size:12px;color:var(--muted)}
 .btn.ghost{background:transparent;color:var(--txt);border:1.5px solid var(--b2)}
 .row-actions{display:flex;gap:8px;margin-bottom:16px}
 .field{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
@@ -1061,7 +1074,7 @@ tr:hover td{background:var(--bg)}
 
 <!-- DOCUMENTOS DE LA OT (fotos, informes de estado, termografías) -->
 <div class="page" id="page-ot-documentos">
-  <div class="ph"><div><h1>Documentos de la <span>Orden de Trabajo</span></h1><p id="ot-doc-subtitulo">Fotos, informes de estado, termografías y otra evidencia de la visita</p></div></div>
+  <div class="ph"><div><h1>Documentos y firmas de la <span>Orden de Trabajo</span></h1><p id="ot-doc-subtitulo">Fotos, informes de estado, termografías y otra evidencia de la visita</p></div></div>
   <div class="card">
     <div class="form-grid">
       <div class="field"><label>Tipo</label>
@@ -1073,6 +1086,17 @@ tr:hover td{background:var(--bg)}
     <span id="doc-ot-msg" style="margin-left:10px;color:var(--muted)"></span>
   </div>
   <div class="card"><div class="tbl-wrap"><table><thead><tr><th>Tipo</th><th>Archivo</th><th>Fecha</th><th>Subido por</th><th></th></tr></thead><tbody id="tbl-ot-documentos"></tbody></table></div></div>
+  <div class="card">
+    <h3 style="font-size:14px;margin-bottom:4px">Firmas</h3>
+    <p class="firma-nota">Firma electrónica (Ley 25.506). Se guarda con la hora del servidor, el usuario y un resumen (hash) del contenido de la OT: si la OT cambia después, la firma deja de coincidir.</p>
+    <div id="ot-firmas-lista"></div>
+    <div id="ot-firmar-bloque" style="display:none;margin-top:14px;border-top:1px solid var(--b1);padding-top:12px">
+      <div style="font-size:13px;font-weight:600;margin-bottom:8px">Agregar firma</div>
+      <div id="firmas-ot-docs"></div>
+      <button type="button" class="firma-link" onclick="agregarBloqueFirmaPanel('firmas-ot-docs', false)">+ Firma de conformidad o de contratista</button>
+      <div style="margin-top:10px"><button class="btn" onclick="guardarFirmasDesdeDocs()">Guardar firma</button> <span id="ot-firmar-msg" style="margin-left:8px;color:var(--muted);font-size:13px"></span></div>
+    </div>
+  </div>
   <a href="#" class="btn ghost" onclick="irAModulo('ot');return false" style="margin-top:8px;display:inline-block">← Volver a Órdenes de Trabajo</a>
 </div>
 
@@ -1100,6 +1124,12 @@ tr:hover td{background:var(--bg)}
     </div>
     <div class="tbl-wrap"><table><thead><tr><th>Repuesto</th><th>Cantidad</th><th>Costo unitario</th><th></th></tr></thead><tbody id="tbl-cerrar-ot-repuestos"></tbody></table></div>
   </div>
+  <div class="card">
+    <h3 style="font-size:14px;margin-bottom:4px">Firmas <span style="font-weight:400;color:var(--muted)">(opcional)</span></h3>
+    <p class="firma-nota">Firma electrónica (Ley 25.506). Se guarda con la hora del servidor, el usuario y un resumen (hash) del contenido de la OT: si la OT cambia después, la firma deja de coincidir.</p>
+    <div id="firmas-cierre-prev"></div>
+    <button type="button" class="firma-link" onclick="agregarBloqueFirmaPanel('firmas-cierre-prev', false)">+ Firma de conformidad o de contratista</button>
+  </div>
   <button class="btn" onclick="confirmarCierreOTPreventiva()">Confirmar cierre</button>
   <a href="#" class="btn ghost" onclick="irAModulo('ot');return false" style="margin-left:8px">Cancelar</a>
 </div>
@@ -1110,9 +1140,15 @@ tr:hover td{background:var(--bg)}
   <div class="card">
     <div class="form-grid">
       <div class="field"><label>Código de falla</label><select id="cerrar-ot-correctiva-falla"></select></div>
-      <div class="field"><label>Certificado por</label><input id="cerrar-ot-correctiva-certifica"></div>
+      <div class="field" id="cerrar-ot-correctiva-certifica-campo"><label>Certificado por <span style="font-weight:400;color:var(--muted)">(solo si no firmás abajo)</span></label><input id="cerrar-ot-correctiva-certifica"></div>
       <div class="field"><label>Fecha de cierre</label><input type="date" id="cerrar-ot-correctiva-fecha"></div>
     </div>
+  </div>
+  <div class="card">
+    <h3 style="font-size:14px;margin-bottom:4px">Firmas</h3>
+    <p class="firma-nota">Firma electrónica (Ley 25.506). Se guarda con la hora del servidor, el usuario y un resumen (hash) del contenido de la OT: si la OT cambia después, la firma deja de coincidir.</p>
+    <div id="firmas-cierre-corr"></div>
+    <button type="button" class="firma-link" onclick="agregarBloqueFirmaPanel('firmas-cierre-corr', false)">+ Firma de conformidad o de contratista</button>
   </div>
   <button class="btn" onclick="confirmarCierreOTCorrectiva()">Confirmar cierre</button>
   <a href="#" class="btn ghost" onclick="irAModulo('ot');return false" style="margin-left:8px">Cancelar</a>
@@ -2510,6 +2546,9 @@ async function cargarModulosGestion(clientes, proyectos, proyectoInfo, clienteNo
   const puedeEditarOT = PUEDE_EDITAR.ordenes_trabajo(ROL);
   const { data: docsOtConteo } = await sb.from('documentos_ot').select('ot_id');
   window.DOCS_OT_COUNT = {}; (docsOtConteo||[]).forEach(d => window.DOCS_OT_COUNT[d.ot_id] = (window.DOCS_OT_COUNT[d.ot_id]||0) + 1);
+  // Si la migración de firmas todavía no está aplicada, esto da error y queda en cero.
+  const { data: firmasOtConteo } = await sb.from('firmas_ot').select('ot_id');
+  window.FIRMAS_OT_COUNT = {}; (firmasOtConteo||[]).forEach(f => window.FIRMAS_OT_COUNT[f.ot_id] = (window.FIRMAS_OT_COUNT[f.ot_id]||0) + 1);
   if (ots && ots.length > 0) {
     document.getElementById('ot-empty').style.display = 'none';
     document.getElementById('ot-card').style.display = 'block';
@@ -2523,7 +2562,7 @@ async function cargarModulosGestion(clientes, proyectos, proyectoInfo, clienteNo
       <td>${o.tecnico_asignado||'—'}</td>
       <td style="${vencida?'color:var(--danger);font-weight:600':''}">${o.fecha_vencimiento||'—'}${vencida?' ⚠':''}</td>
       <td><span class="tag ${o.estado==='CERRADA'?'ok':'w'}">${o.estado}</span></td>
-      <td><button class="btn ghost" onclick="mostrarDocumentosOT('${o.id}')">📎 ${docsCount}</button></td>
+      <td><button class="btn ghost" onclick="mostrarDocumentosOT('${o.id}')" title="Documentos y firmas">📎 ${docsCount}${window.FIRMAS_OT_COUNT[o.id] ? ' · ✍ ' + window.FIRMAS_OT_COUNT[o.id] : ''}</button></td>
       <td>${puedeEditarOT ? `${o.estado!=='CERRADA' ? `<button class="btn ghost" onclick="cerrarOT('${o.id}')">Cerrar</button> ` : ''}<button class="btn ghost" onclick="editarOT(window.OT_CACHE['${o.id}'])">Editar</button> <button class="btn ghost" onclick="eliminarOT('${o.id}')">✕</button>` : ''}</td>
     </tr>`;
     }).join('');
@@ -3746,6 +3785,218 @@ async function eliminarDocumentoActivo(id, storagePath) {
   mostrarFichaActivo(window.DOCUMENTOS_FICHA_ACTIVO_ID);
 }
 
+// ═══════════════════════════════════════════════
+// FIRMA EN PANTALLA DE OT — firma electrónica (Ley 25.506), no firma
+// digital. Mismo diseño que docs/campo.html y NEXUM PRIMA §4.11. Tabla
+// firmas_ot + bucket privado ot-firmas (supabase/migrations/
+// 20261119000001_firmas_ot.sql). En el panel la firma es opcional: si
+// quien cierra firma, certificado_por se completa solo con su nombre; si
+// no, se sigue pidiendo a mano como antes.
+// ═══════════════════════════════════════════════
+const ROLES_FIRMA = { ejecuto: 'Ejecutó', conforme: 'Conformidad', contratista: 'Contratista', libero: 'Liberó (Calidad)' };
+window.FIRMAS_PANEL = {}; // contenedorId -> [{ propia, pad, el }]
+
+function crearPadFirma(canvas) {
+  const ctx = canvas.getContext('2d');
+  const pad = { vacio: true, canvas };
+  pad.limpiar = () => {
+    const r = canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(r.width * dpr);
+    canvas.height = Math.round(r.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, r.width, r.height);
+    ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#111'; ctx.fillStyle = '#111';
+    pad.vacio = true;
+  };
+  pad.blob = () => new Promise((res) => canvas.toBlob(res, 'image/png'));
+  // Si el recuadro se midió antes de tener su ancho final (página recién
+  // mostrada, rotación del teléfono), se vuelve a ajustar mientras esté vacío.
+  if (window.ResizeObserver) new ResizeObserver(() => { if (pad.vacio) pad.limpiar(); }).observe(canvas);
+  let dibujando = false, ult = null;
+  const pos = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  canvas.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    dibujando = true; ult = pos(e);
+    ctx.beginPath(); ctx.arc(ult.x, ult.y, 1.1, 0, Math.PI * 2); ctx.fill();
+    pad.vacio = false;
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!dibujando) return;
+    e.preventDefault();
+    const p = pos(e);
+    ctx.beginPath(); ctx.moveTo(ult.x, ult.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+    ult = p; pad.vacio = false;
+  });
+  const fin = () => { dibujando = false; };
+  canvas.addEventListener('pointerup', fin);
+  canvas.addEventListener('pointercancel', fin);
+  return pad;
+}
+
+function escFirma(t) {
+  return String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function nombrePropioFirma() {
+  const el = document.getElementById('userTxt');
+  return (el && el.textContent.trim()) || (SESSION && SESSION.user ? SESSION.user.email : '');
+}
+
+function agregarBloqueFirmaPanel(contId, propia) {
+  const cont = document.getElementById(contId);
+  const el = document.createElement('div');
+  el.className = 'firma-bloque';
+  el.innerHTML = propia
+    ? `<div class="firma-cab"><span>Ejecutó — ${escFirma(nombrePropioFirma())}</span></div>`
+    : `<div class="firma-cab"><select class="f-rol"><option value="conforme">Conformidad (responsable del lugar)</option><option value="contratista">Contratista</option></select>
+         <input class="f-nombre" placeholder="Nombre y apellido" autocomplete="off"><input class="f-dni" placeholder="DNI" autocomplete="off">
+         <button type="button" class="firma-link f-quitar">Quitar</button></div>`;
+  el.insertAdjacentHTML('beforeend', `<canvas class="firma-pad"></canvas>
+    <div class="firma-pie"><span>Firmá con el mouse, el lápiz o el dedo dentro del recuadro</span><button type="button" class="firma-link f-borrar">Borrar</button></div>`);
+  cont.appendChild(el);
+  const pad = crearPadFirma(el.querySelector('canvas'));
+  pad.limpiar();
+  const bloque = { propia, pad, el };
+  el.querySelector('.f-borrar').onclick = () => pad.limpiar();
+  if (!propia) el.querySelector('.f-quitar').onclick = () => { el.remove(); window.FIRMAS_PANEL[contId] = window.FIRMAS_PANEL[contId].filter((b) => b !== bloque); };
+  (window.FIRMAS_PANEL[contId] = window.FIRMAS_PANEL[contId] || []).push(bloque);
+}
+
+// Llamar con la página ya visible (el canvas necesita tamaño real).
+function prepararFirmasPanel(contId) {
+  document.getElementById(contId).innerHTML = '';
+  window.FIRMAS_PANEL[contId] = [];
+  agregarBloqueFirmaPanel(contId, true);
+}
+
+function firmaPropiaHecha(contId) {
+  return (window.FIRMAS_PANEL[contId] || []).some((b) => b.propia && !b.pad.vacio);
+}
+
+// La propia es opcional; la de un tercero, si se agregó, tiene que estar completa.
+function validarFirmasPanel(contId) {
+  for (const b of window.FIRMAS_PANEL[contId] || []) {
+    if (b.propia) continue;
+    const nombre = b.el.querySelector('.f-nombre').value.trim();
+    if (!nombre) return 'Falta el nombre de quien firma la conformidad o como contratista (o quitá ese recuadro).';
+    if (!b.el.querySelector('.f-dni').value.trim()) return 'Falta el DNI de ' + nombre + '.';
+    if (b.pad.vacio) return 'Falta la firma de ' + nombre + '.';
+  }
+  return null;
+}
+
+async function sha256HexFirma(texto) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function nuevoUUIDFirma() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+  const h = Array.from(b).map((x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+// Guarda las firmas hechas en el contenedor. La OT ya tiene que estar
+// cerrada. Lo que se firma es el contenido de la OT tal como quedó en la
+// base (public.contenido_ot), más el checklist si es preventiva.
+async function guardarFirmasPanel(otId, contId, checklist) {
+  const bloques = (window.FIRMAS_PANEL[contId] || []).filter((b) => !b.pad.vacio);
+  if (!bloques.length) return 0;
+  const { data: cont, error: errCont } = await sb.rpc('contenido_ot', { p_ot_id: otId });
+  if (errCont) throw errCont;
+  if (!cont) throw new Error('No se encontró la OT ' + otId);
+  if (checklist) cont.checklist = checklist;
+  const contenido = JSON.stringify(cont);
+  const hash = await sha256HexFirma(contenido);
+  const ahora = new Date().toISOString();
+  for (const b of bloques) {
+    const id = nuevoUUIDFirma();
+    const path = `${otId}/${id}.png`;
+    const { error: errImg } = await sb.storage.from('ot-firmas').upload(path, await b.pad.blob(), { contentType: 'image/png', upsert: false });
+    if (errImg) throw errImg;
+    const { error } = await sb.from('firmas_ot').insert({
+      id, ot_id: otId,
+      rol_firma: b.propia ? 'ejecuto' : b.el.querySelector('.f-rol').value,
+      user_id: b.propia ? SESSION.user.id : null,
+      nombre: b.propia ? nombrePropioFirma() : b.el.querySelector('.f-nombre').value.trim(),
+      dni: b.propia ? null : b.el.querySelector('.f-dni').value.trim(),
+      imagen_path: path, firmado_en_dispositivo: ahora,
+      contenido_firmado: contenido, hash_contenido: hash,
+    });
+    if (error) throw error;
+  }
+  return bloques.length;
+}
+
+function fechaHoraFirma(ts) {
+  if (!ts) return '—';
+  return new Date(ts).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+async function renderFirmasOT(otId) {
+  const cont = document.getElementById('ot-firmas-lista');
+  const ot = window.OT_CACHE ? window.OT_CACHE[otId] : null;
+  const puedeFirmar = ot && ot.estado === 'CERRADA' && PUEDE_EDITAR.ordenes_trabajo(ROL);
+  document.getElementById('ot-firmar-bloque').style.display = puedeFirmar ? 'block' : 'none';
+  if (puedeFirmar) prepararFirmasPanel('firmas-ot-docs');
+  document.getElementById('ot-firmar-msg').textContent = '';
+
+  cont.innerHTML = '<p style="color:var(--muted);font-size:13px">Cargando firmas…</p>';
+  const { data: firmas, error } = await sb.from('firmas_ot_verificadas').select('*').eq('ot_id', otId).order('firmado_en');
+  if (error) { cont.innerHTML = `<p style="color:var(--muted);font-size:13px">No se pudieron cargar las firmas: ${escFirma(error.message)}</p>`; return; }
+  if (!firmas || !firmas.length) {
+    cont.innerHTML = `<p style="color:var(--muted);font-size:13px">Sin firmas.${ot && ot.estado !== 'CERRADA' ? ' Se firma al cerrar la OT.' : ''}</p>`;
+    return;
+  }
+  const urls = {};
+  await Promise.all(firmas.map(async (f) => {
+    const { data } = await sb.storage.from('ot-firmas').createSignedUrl(f.imagen_path, 600);
+    urls[f.id] = data ? data.signedUrl : null;
+  }));
+  cont.innerHTML = firmas.map((f) => {
+    const verif = !f.hash_integro
+      ? '<span class="tag d" title="El hash guardado no corresponde al contenido guardado">Registro alterado</span>'
+      : f.contenido_coincide
+        ? '<span class="tag ok" title="El contenido actual de la OT es el mismo que se firmó">Coincide con la OT</span>'
+        : '<span class="tag w" title="La OT se modificó o se reabrió después de esta firma">La OT cambió después de firmar</span>';
+    const difMin = f.firmado_en_dispositivo ? Math.abs(new Date(f.firmado_en) - new Date(f.firmado_en_dispositivo)) / 60000 : 0;
+    const sinSenal = difMin > 5 ? `<div class="firma-meta">Firmada sin señal el ${fechaHoraFirma(f.firmado_en_dispositivo)} (hora del teléfono)</div>` : '';
+    const gps = f.lat != null && f.lng != null ? `<div class="firma-meta">Ubicación: ${Number(f.lat).toFixed(5)}, ${Number(f.lng).toFixed(5)}</div>` : '';
+    return `<div class="firma-item">
+      <div class="firma-img">${urls[f.id] ? `<img src="${urls[f.id]}" alt="Firma de ${escFirma(f.nombre)}">` : '<span style="color:var(--muted);font-size:12px">Imagen no disponible</span>'}</div>
+      <div class="firma-datos">
+        <div><strong>${escFirma(f.nombre)}</strong> · ${escFirma(ROLES_FIRMA[f.rol_firma] || f.rol_firma)}${f.dni ? ' · DNI ' + escFirma(f.dni) : ''}</div>
+        <div class="firma-meta">${fechaHoraFirma(f.firmado_en)} (hora del servidor)</div>
+        ${sinSenal}${gps}
+        <div style="margin-top:6px">${verif} <span class="firma-meta" title="SHA-256 del contenido firmado">Código ${escFirma(f.hash_contenido.slice(0, 8).toUpperCase())}</span></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function guardarFirmasDesdeDocs() {
+  const otId = window.MOSTRANDO_DOCS_OT_ID;
+  const msg = document.getElementById('ot-firmar-msg');
+  const err = validarFirmasPanel('firmas-ot-docs');
+  if (err) { msg.textContent = err; return; }
+  if (!(window.FIRMAS_PANEL['firmas-ot-docs'] || []).some((b) => !b.pad.vacio)) { msg.textContent = 'No hay ninguna firma para guardar.'; return; }
+  msg.textContent = 'Guardando…';
+  try {
+    const n = await guardarFirmasPanel(otId, 'firmas-ot-docs', null);
+    msg.textContent = '';
+    window.FIRMAS_OT_COUNT[otId] = (window.FIRMAS_OT_COUNT[otId] || 0) + n;
+    await renderFirmasOT(otId);
+  } catch (e) {
+    msg.textContent = 'No se pudo guardar la firma: ' + (e.message || e);
+  }
+}
+
 async function mostrarDocumentosOT(otId) {
   window.MOSTRANDO_DOCS_OT_ID = otId;
   const ot = window.OT_CACHE ? window.OT_CACHE[otId] : null;
@@ -3755,7 +4006,7 @@ async function mostrarDocumentosOT(otId) {
     : `OT ${otId} — fotos, informes de estado, termografías y otra evidencia de la visita`;
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   document.getElementById('page-ot-documentos').classList.add('active');
-  await renderDocumentosOT(otId);
+  await Promise.all([renderDocumentosOT(otId), renderFirmasOT(otId)]);
 }
 
 async function renderDocumentosOT(otId) {
@@ -4051,6 +4302,7 @@ function mostrarCierreOTPreventiva(otId, tareas) {
   renderRepuestosDeCierre();
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.getElementById('page-cerrar-ot').classList.add('active');
+  prepararFirmasPanel('firmas-cierre-prev');
 }
 
 async function convertirSolicitudAOT(id) {
@@ -4184,19 +4436,27 @@ async function mostrarCierreOTCorrectiva(otId, ot) {
 
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.getElementById('page-cerrar-ot-correctiva').classList.add('active');
+  prepararFirmasPanel('firmas-cierre-corr');
 }
 
 async function confirmarCierreOTCorrectiva() {
   const otId = window.CERRANDO_OT_CORRECTIVA_ID;
   const codigo_falla_id = document.getElementById('cerrar-ot-correctiva-falla').value || null;
-  const certificado_por = document.getElementById('cerrar-ot-correctiva-certifica').value.trim();
   const fecha_cierre = document.getElementById('cerrar-ot-correctiva-fecha').value || new Date().toISOString().slice(0,10);
-  if (!certificado_por) { alert('Indicá quién certifica el cierre.'); return; }
+  const errFirmas = validarFirmasPanel('firmas-cierre-corr');
+  if (errFirmas) { alert(errFirmas); return; }
+  // Con firma propia, certificado_por sale de la firma (compatibilidad); sin firma, se pide a mano como antes.
+  const certificado_por = firmaPropiaHecha('firmas-cierre-corr')
+    ? nombrePropioFirma()
+    : document.getElementById('cerrar-ot-correctiva-certifica').value.trim();
+  if (!certificado_por) { alert('Firmá abajo o indicá quién certifica el cierre.'); return; }
 
   const { error } = await sb.from('ordenes_trabajo').update({
     estado: 'CERRADA', fecha_cierre, codigo_falla_id, certificado_por, certificado_fecha: new Date().toISOString(),
   }).eq('id', otId);
   if (error) return alert('No se pudo cerrar la OT: ' + error.message);
+  try { await guardarFirmasPanel(otId, 'firmas-cierre-corr', null); }
+  catch (e) { alert('La OT se cerró, pero la firma no se guardó: ' + (e.message || e) + '\nPodés firmarla desde "Documentos y firmas" de la OT.'); }
   await cargarTodo();
 }
 
@@ -4236,6 +4496,14 @@ async function confirmarCierreOTPreventiva() {
   const horasTexto = document.getElementById('cerrar-ot-horas').value;
   const horas = horasTexto === '' ? null : Number(horasTexto);
   const completadas = new Set(Array.from(document.querySelectorAll('.chk-cerrar-tarea:checked')).map(el => el.value));
+  const errFirmas = validarFirmasPanel('firmas-cierre-prev');
+  if (errFirmas) { alert(errFirmas); return; }
+  // Checklist tal como se tildó: va dentro del contenido firmado (GS-OS
+  // borra el vínculo tarea-OT al cerrar, así que no se puede reconstruir).
+  const checklistFirmado = window.CERRANDO_OT_TAREAS.map(t => {
+    const info = t.plan_mantenimiento_tareas || {};
+    return { id: t.id, tarea: [info.sistema, info.accion, info.contenido].filter(Boolean).join(' — '), completada: completadas.has(t.id) };
+  });
 
   // Si se cargó una lectura de horómetro, queda registrada como tal (no
   // solo usada para esta OT) -- así el próximo ciclo del cron y la
@@ -4272,8 +4540,11 @@ async function confirmarCierreOTPreventiva() {
     if (errorRep) { alert('Las tareas se guardaron, pero no se pudieron registrar los repuestos (¿stock insuficiente?): ' + errorRep.message); return; }
   }
 
-  const { error: errorOT } = await sb.from('ordenes_trabajo').update({ estado: 'CERRADA', fecha_cierre: fecha }).eq('id', otId);
+  const certificaFirma = firmaPropiaHecha('firmas-cierre-prev') ? { certificado_por: nombrePropioFirma(), certificado_fecha: new Date().toISOString() } : {};
+  const { error: errorOT } = await sb.from('ordenes_trabajo').update({ estado: 'CERRADA', fecha_cierre: fecha, ...certificaFirma }).eq('id', otId);
   if (errorOT) return alert('Las tareas se guardaron, pero no se pudo cerrar la OT: ' + errorOT.message);
+  try { await guardarFirmasPanel(otId, 'firmas-cierre-prev', checklistFirmado); }
+  catch (e) { alert('La OT se cerró, pero la firma no se guardó: ' + (e.message || e) + '\nPodés firmarla desde "Documentos y firmas" de la OT.'); }
   await cargarTodo();
 }
 

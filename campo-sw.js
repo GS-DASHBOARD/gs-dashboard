@@ -10,7 +10,10 @@
 // en el cache viejo. Cambiar el nombre fuerza que el 'activate' de abajo
 // (que ya borra cualquier cache con nombre distinto a CACHE_NAME) limpie
 // ese cache viejo apenas el navegador actualice el service worker.
-const CACHE_NAME = 'gs-campo-v2';
+// v3 (2026-11-19): campo.html suma la firma en pantalla al cierre de OT.
+// El shell es cache-first, así que sin cambiar el nombre los teléfonos
+// seguirían abriendo el campo.html viejo (sin firma).
+const CACHE_NAME = 'gs-campo-v3';
 const SHELL = [
   './campo.html',
   './campo-manifest.json',

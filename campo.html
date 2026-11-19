@@ -51,6 +51,15 @@
   .banner{padding:10px 14px;font-size:13px;border-radius:8px;margin-bottom:12px}
   .banner.offline{background:#fef3dd;color:#7a5c0e}
   .banner.cola{background:#e0e7ff;color:#2c3899;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .firmas h3{font-size:14px;margin:18px 0 4px}
+  .firmas .nota{font-size:11px;color:var(--muted);margin-bottom:10px}
+  .firma-bloque{border:1px solid var(--b1);border-radius:8px;padding:10px;margin-bottom:10px;background:var(--bg)}
+  .firma-bloque .cab{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;font-weight:700;margin-bottom:8px}
+  .firma-bloque .field{margin-bottom:8px}
+  .firma-bloque .cab select{min-width:0}
+  .firma-pad{display:block;width:100%;height:170px;background:#fff;border:1px dashed #b5b2a8;border-radius:6px;touch-action:none;cursor:crosshair}
+  .firma-acciones{display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:11px;color:var(--muted)}
+  .link{background:none;border:none;color:#3b4cca;font-size:13px;cursor:pointer;padding:4px 0;text-decoration:underline}
   [hidden]{display:none!important}
 </style>
 </head>
@@ -94,7 +103,16 @@
 
       <div id="cierre-correctivo" hidden>
         <div class="field"><label>Código de falla</label><select id="cierre-falla"></select></div>
-        <div class="field"><label>Certifica el cierre</label><input id="cierre-certifica" placeholder="Nombre de quien cierra"></div>
+      </div>
+
+      <!-- Firma en pantalla (supabase/migrations/20261119000001_firmas_ot.sql).
+           Reemplaza el "Certifica el cierre" escrito a mano: certificado_por
+           se completa solo con el nombre de quien firma como "ejecutó". -->
+      <div class="firmas">
+        <h3>Firmas</h3>
+        <div class="nota">Firma electrónica (Ley 25.506). Se guarda con la hora, el usuario y un resumen (hash) del contenido de la OT: si la OT cambia después, la firma deja de coincidir.</div>
+        <div id="firmas-lista"></div>
+        <button class="link" onclick="agregarFirmaTercero()">+ Firma de conformidad o de contratista</button>
       </div>
 
       <button class="btn" style="margin-top:14px" onclick="confirmarCierre()">Cerrar Orden de Trabajo</button>
@@ -159,6 +177,14 @@ function idbAgregar(store, item) {
     req.onerror = () => reject(req.error);
   });
 }
+function idbPut(store, item) {
+  return new Promise((resolve, reject) => {
+    const tx = DB.transaction(store, 'readwrite');
+    tx.objectStore(store).put(item);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
 function idbBorrar(store, key) {
   return new Promise((resolve, reject) => {
     const tx = DB.transaction(store, 'readwrite');
@@ -185,7 +211,27 @@ async function hacerLogin() {
   iniciar();
 }
 
+// Quién soy (para la firma "ejecutó"). Se guarda en localStorage para
+// poder firmar sin señal: la sesión de Supabase ya vive en el teléfono.
+window.YO = null;
+async function cargarYo() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return;
+  const uid = session.user.id;
+  let guardado = null;
+  try { guardado = JSON.parse(localStorage.getItem('gs-campo-yo') || 'null'); } catch (e) {}
+  window.YO = (guardado && guardado.id === uid) ? guardado : { id: uid, nombre: session.user.email };
+  if (navigator.onLine) {
+    try {
+      const { data } = await sb.from('usuarios_roles').select('nombre').eq('user_id', uid).maybeSingle();
+      if (data && data.nombre) window.YO = { id: uid, nombre: data.nombre };
+      localStorage.setItem('gs-campo-yo', JSON.stringify(window.YO));
+    } catch (e) { /* sin señal: queda lo guardado */ }
+  }
+}
+
 async function iniciar() {
+  await cargarYo();
   document.getElementById('vista-login').hidden = true;
   document.getElementById('vista-app').hidden = false;
   await cargarOTs();
@@ -214,7 +260,7 @@ window.ACTIVOS_CACHE = {};
 async function cargarOTs() {
   try {
     const { data: ots, error } = await sb.from('ordenes_trabajo')
-      .select('*, activos(nombre, codigo, categoria_id)')
+      .select('*, activos(nombre, codigo, categoria_id), ot_repuestos_usados(repuesto_id, ubicacion_almacen, cantidad)')
       .in('estado', ['ABIERTA', 'EN_CURSO'])
       .order('prioridad', { ascending: false });
     if (error) throw error;
@@ -303,8 +349,8 @@ async function abrirCierre(otId) {
     } else {
       selFalla.innerHTML = '<option value="">— (sin conexión para cargar el catálogo) —</option>';
     }
-    document.getElementById('cierre-certifica').value = '';
   }
+  prepararFirmas();
 }
 
 async function confirmarCierre() {
@@ -312,15 +358,29 @@ async function confirmarCierre() {
   const hoy = new Date().toISOString().slice(0, 10);
   let accion;
 
+  document.getElementById('cierre-err').style.display = 'none';
+  const errFirmas = validarFirmas();
+  if (errFirmas) return mostrarErrCierre(errFirmas);
+  const certificado_por = window.YO ? window.YO.nombre : null;
+
+  let otCerrada, checklist = null;
   if (tareas.length > 0) {
     const marcadas = Array.from(document.querySelectorAll('.chk-tarea')).map((el) => ({ id: el.value, completada: el.checked }));
-    accion = { tipo: 'cierre_preventivo', otId: ot.id, fecha: hoy, tareas: marcadas };
+    accion = { tipo: 'cierre_preventivo', otId: ot.id, fecha: hoy, tareas: marcadas, certificado_por };
+    otCerrada = { ...ot, estado: 'CERRADA', fecha_cierre: hoy };
+    checklist = marcadas.map((m) => {
+      const t = tareas.find((x) => x.id === m.id) || {};
+      const info = t.plan_mantenimiento_tareas || {};
+      return { id: m.id, tarea: [info.sistema, info.accion, info.contenido].filter(Boolean).join(' — '), completada: m.completada };
+    });
   } else {
     const codigo_falla_id = document.getElementById('cierre-falla').value || null;
-    const certificado_por = document.getElementById('cierre-certifica').value.trim();
-    if (!certificado_por) return mostrarErrCierre('Indicá quién certifica el cierre.');
     accion = { tipo: 'cierre_correctivo', otId: ot.id, fecha: hoy, codigo_falla_id, certificado_por };
+    otCerrada = { ...ot, estado: 'CERRADA', fecha_cierre: hoy, codigo_falla_id };
   }
+  // Lo que se firma: la OT como queda cerrada, con lo que el técnico ve en pantalla.
+  const contenido = contenidoOT(otCerrada, ot.ot_repuestos_usados, checklist);
+  accion.firmas = await armarFirmas(contenido);
 
   if (navigator.onLine) {
     try {
@@ -354,6 +414,17 @@ function mostrarErrCierre(msg) {
 // UI. Tira si falla la red -- quien llama decide si eso significa "a la
 // cola" o "reintentar más tarde".
 async function ejecutarCierre(accion) {
+  // Si un intento anterior ya cerró la OT y falló al subir las firmas,
+  // no se vuelve a cerrar (cerrar_tarea_mantenimiento correría de nuevo).
+  if (!accion.cerrada) {
+    await ejecutarCierreOT(accion);
+    accion.cerrada = true;
+    if (accion.id != null) await idbPut('cola', accion);
+  }
+  await subirFirmas(accion.otId, accion.firmas || []);
+}
+
+async function ejecutarCierreOT(accion) {
   if (accion.tipo === 'cierre_preventivo') {
     for (const t of accion.tareas) {
       const fn = t.completada ? 'cerrar_tarea_mantenimiento' : 'reabrir_tarea_mantenimiento';
@@ -361,7 +432,10 @@ async function ejecutarCierre(accion) {
       const { error } = await sb.rpc(fn, params);
       if (error) throw error;
     }
-    const { error: errOT } = await sb.from('ordenes_trabajo').update({ estado: 'CERRADA', fecha_cierre: accion.fecha }).eq('id', accion.otId);
+    const { error: errOT } = await sb.from('ordenes_trabajo').update({
+      estado: 'CERRADA', fecha_cierre: accion.fecha,
+      ...(accion.certificado_por ? { certificado_por: accion.certificado_por, certificado_fecha: new Date().toISOString() } : {}),
+    }).eq('id', accion.otId);
     if (errOT) throw errOT;
   } else {
     const { error } = await sb.from('ordenes_trabajo').update({
@@ -369,6 +443,181 @@ async function ejecutarCierre(accion) {
       codigo_falla_id: accion.codigo_falla_id, certificado_por: accion.certificado_por, certificado_fecha: new Date().toISOString(),
     }).eq('id', accion.otId);
     if (error) throw error;
+  }
+}
+
+// ═══════════════════════════════════════════════
+// FIRMA EN PANTALLA — firma electrónica (Ley 25.506), no firma digital.
+// Mismo diseño que NEXUM PRIMA §4.11. Tabla firmas_ot + bucket privado
+// ot-firmas (supabase/migrations/20261119000001_firmas_ot.sql).
+// ═══════════════════════════════════════════════
+window.FIRMAS = []; // [{ propia, pad, el }]
+
+function crearPad(canvas) {
+  const ctx = canvas.getContext('2d');
+  const pad = { vacio: true };
+  pad.limpiar = () => {
+    const r = canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(r.width * dpr);
+    canvas.height = Math.round(r.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, r.width, r.height);
+    ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#111'; ctx.fillStyle = '#111';
+    pad.vacio = true;
+  };
+  pad.png = () => canvas.toDataURL('image/png');
+  // Si el recuadro se midió antes de tener su ancho final (página recién
+  // mostrada, rotación del teléfono), se vuelve a ajustar mientras esté vacío.
+  if (window.ResizeObserver) new ResizeObserver(() => { if (pad.vacio) pad.limpiar(); }).observe(canvas);
+  let dibujando = false, ult = null;
+  const pos = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  canvas.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    dibujando = true; ult = pos(e);
+    ctx.beginPath(); ctx.arc(ult.x, ult.y, 1.1, 0, Math.PI * 2); ctx.fill();
+    pad.vacio = false;
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!dibujando) return;
+    e.preventDefault();
+    const p = pos(e);
+    ctx.beginPath(); ctx.moveTo(ult.x, ult.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+    ult = p; pad.vacio = false;
+  });
+  const fin = () => { dibujando = false; };
+  canvas.addEventListener('pointerup', fin);
+  canvas.addEventListener('pointercancel', fin);
+  return pad;
+}
+
+function escHTML(t) {
+  return String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function agregarBloqueFirma({ propia }) {
+  const el = document.createElement('div');
+  el.className = 'firma-bloque';
+  el.innerHTML = propia
+    ? `<div class="cab"><span>Ejecutó — ${escHTML(window.YO ? window.YO.nombre : '¿?')}</span></div>`
+    : `<div class="cab"><select class="f-rol" style="flex:1;padding:6px;border:1px solid var(--b1);border-radius:6px;background:#fff">
+         <option value="conforme">Conformidad (responsable del lugar)</option>
+         <option value="contratista">Contratista</option>
+       </select><button class="link f-quitar">Quitar</button></div>
+       <div class="field"><input class="f-nombre" placeholder="Nombre y apellido" autocomplete="off"></div>
+       <div class="field"><input class="f-dni" placeholder="DNI" inputmode="numeric" autocomplete="off"></div>`;
+  el.insertAdjacentHTML('beforeend', `<canvas class="firma-pad"></canvas>
+    <div class="firma-acciones"><span>Firmá con el dedo dentro del recuadro</span><button class="link f-borrar">Borrar</button></div>`);
+  document.getElementById('firmas-lista').appendChild(el);
+  const pad = crearPad(el.querySelector('canvas'));
+  pad.limpiar();
+  const firma = { propia, pad, el };
+  el.querySelector('.f-borrar').onclick = () => pad.limpiar();
+  if (!propia) el.querySelector('.f-quitar').onclick = () => { el.remove(); window.FIRMAS = window.FIRMAS.filter((f) => f !== firma); };
+  window.FIRMAS.push(firma);
+}
+
+function prepararFirmas() {
+  document.getElementById('firmas-lista').innerHTML = '';
+  window.FIRMAS = [];
+  agregarBloqueFirma({ propia: true });
+  // GPS opcional: se pide al abrir para que esté listo al firmar; si el
+  // teléfono no lo da o el técnico no lo permite, se firma igual.
+  if (window.CERRANDO) window.CERRANDO.pos = null;
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(
+      (p) => { if (window.CERRANDO) window.CERRANDO.pos = { lat: p.coords.latitude, lng: p.coords.longitude }; },
+      () => {}, { enableHighAccuracy: false, timeout: 8000, maximumAge: 120000 });
+  }
+}
+
+function agregarFirmaTercero() { agregarBloqueFirma({ propia: false }); }
+
+function validarFirmas() {
+  if (!window.YO) return 'No se pudo identificar tu usuario. Cerrá sesión y volvé a entrar con señal.';
+  for (const f of window.FIRMAS) {
+    if (!f.propia) {
+      if (!f.el.querySelector('.f-nombre').value.trim()) return 'Falta el nombre de quien firma la conformidad o como contratista.';
+      if (!f.el.querySelector('.f-dni').value.trim()) return 'Falta el DNI de quien firma la conformidad o como contratista.';
+    }
+    if (f.pad.vacio) return f.propia ? 'Falta tu firma.' : 'Falta la firma de ' + f.el.querySelector('.f-nombre').value.trim() + '.';
+  }
+  return null;
+}
+
+// Contenido canónico de la OT que cubre la firma. Tiene que armar EXACTAMENTE
+// el mismo objeto que public.contenido_ot() en la base (mismas claves,
+// version 1); la base lo compara como jsonb, así que el orden de claves y
+// de repuestos no importa. 'checklist' va en el hash pero no se compara
+// (GS-OS no guarda el vínculo tarea-OT después del cierre).
+function contenidoOT(ot, repuestos, checklist) {
+  const n = (v) => (v === undefined ? null : v);
+  const c = {
+    version: 1,
+    ot: {
+      id: ot.id, activo_id: n(ot.activo_id), tipo: n(ot.tipo), prioridad: n(ot.prioridad),
+      descripcion: n(ot.descripcion), estado: n(ot.estado), fecha_apertura: n(ot.fecha_apertura),
+      fecha_cierre: n(ot.fecha_cierre), codigo_falla_id: n(ot.codigo_falla_id),
+      tiempo_real_horas: ot.tiempo_real_horas == null ? null : Number(ot.tiempo_real_horas),
+    },
+    repuestos: (repuestos || []).map((r) => ({ repuesto_id: r.repuesto_id, ubicacion_almacen: r.ubicacion_almacen, cantidad: Number(r.cantidad) })),
+  };
+  if (checklist) c.checklist = checklist;
+  return JSON.stringify(c);
+}
+
+async function sha256Hex(texto) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function nuevoUUID() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+  const h = Array.from(b).map((x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+// Arma las firmas para la cola: todo lo necesario para subirlas después,
+// sin señal incluida (la imagen va como dataURL en IndexedDB).
+async function armarFirmas(contenido) {
+  const hash = await sha256Hex(contenido);
+  const ahora = new Date().toISOString();
+  const pos = (window.CERRANDO && window.CERRANDO.pos) || {};
+  return window.FIRMAS.map((f) => ({
+    id: nuevoUUID(),
+    rol_firma: f.propia ? 'ejecuto' : f.el.querySelector('.f-rol').value,
+    user_id: f.propia ? window.YO.id : null,
+    nombre: f.propia ? window.YO.nombre : f.el.querySelector('.f-nombre').value.trim(),
+    dni: f.propia ? null : f.el.querySelector('.f-dni').value.trim(),
+    imagen: f.pad.png(),
+    firmado_en_dispositivo: ahora,
+    lat: pos.lat == null ? null : pos.lat, lng: pos.lng == null ? null : pos.lng,
+    contenido, hash,
+  }));
+}
+
+async function dataURLaBlob(dataURL) { return (await fetch(dataURL)).blob(); }
+
+// Sube imagen + fila. Idempotente: el id de la firma lo genera el teléfono,
+// así que un reintento después de un corte no duplica nada.
+async function subirFirmas(otId, firmas) {
+  for (const f of firmas) {
+    if (f.subida) continue;
+    const path = `${otId}/${f.id}.png`;
+    const { error: errImg } = await sb.storage.from('ot-firmas').upload(path, await dataURLaBlob(f.imagen), { contentType: 'image/png', upsert: false });
+    if (errImg && !/exist|duplicate/i.test(errImg.message || '')) throw errImg;
+    const { error } = await sb.from('firmas_ot').insert({
+      id: f.id, ot_id: otId, rol_firma: f.rol_firma, user_id: f.user_id, nombre: f.nombre, dni: f.dni,
+      imagen_path: path, firmado_en_dispositivo: f.firmado_en_dispositivo, lat: f.lat, lng: f.lng,
+      contenido_firmado: f.contenido, hash_contenido: f.hash,
+    });
+    if (error && error.code !== '23505') throw error;
+    f.subida = true;
   }
 }
 

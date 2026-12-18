@@ -60,6 +60,23 @@
   .firma-pad{display:block;width:100%;height:170px;background:#fff;border:1px dashed #b5b2a8;border-radius:6px;touch-action:none;cursor:crosshair}
   .firma-acciones{display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:11px;color:var(--muted)}
   .link{background:none;border:none;color:#3b4cca;font-size:13px;cursor:pointer;padding:4px 0;text-decoration:underline}
+  .tabs{display:flex;gap:6px;margin-bottom:12px}
+  .tabs button{flex:1;padding:10px 4px;border:1px solid var(--b1);border-radius:8px;background:var(--white);font-weight:700;font-size:13px;cursor:pointer}
+  .tabs button.on{background:var(--txt);color:var(--white);border-color:var(--txt)}
+  .fab{display:block;width:100%;margin-bottom:12px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .btn.evt{padding:12px 6px;font-size:13px;background:var(--white);color:var(--txt);border:1px solid var(--b1)}
+  .btn.evt.ok{background:#e6f7ed;border-color:#2a9e5a;color:#1b6b3c}
+  .btn.evt.warn{background:#fef3dd;border-color:#c48a1a;color:#7a5c0e}
+  .btn.evt.hecho{opacity:.55}
+  .sec-titulo{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:16px 0 8px}
+  .linea{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--b1);font-size:13px}
+  .linea:last-child{border-bottom:none}
+  .linea .hora{font-family:var(--mono);font-size:11px;color:var(--muted);min-width:44px;padding-top:1px}
+  .linea .pend{color:#3b4cca;font-size:11px}
+  .banner.err2{background:#fce8ea;color:var(--danger);display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .chip{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;background:var(--s2);color:var(--muted);margin-right:4px}
+  .foto-prev{width:100%;max-height:200px;object-fit:cover;border-radius:8px;margin-top:8px}
   [hidden]{display:none!important}
 </style>
 </head>
@@ -86,16 +103,140 @@
     <button class="btn sm" onclick="sincronizarCola()">Sincronizar ahora</button>
   </div>
 
+  <div id="banner-fallidas" class="banner err2" hidden>
+    <span id="banner-fallidas-texto"></span>
+    <button class="btn sm" onclick="reintentarFallidas()">Reintentar</button>
+  </div>
+
   <div id="vista-lista">
-    <div id="lista-empty" class="empty" hidden>Sin Órdenes de Trabajo abiertas.</div>
-    <div id="lista-ots"></div>
+    <div class="tabs">
+      <button id="tab-ots" class="on" onclick="cambiarTab('ots')">Mis OT</button>
+      <button id="tab-activos" onclick="cambiarTab('activos')">Activos</button>
+      <button id="tab-gastos" onclick="cambiarTab('gastos')">Gastos</button>
+    </div>
+
+    <div id="panel-ots">
+      <button class="btn fab" onclick="abrirNuevaOT()">+ Nueva OT correctiva</button>
+      <div id="lista-empty" class="empty" hidden>Sin Órdenes de Trabajo abiertas.</div>
+      <div id="lista-ots"></div>
+    </div>
+
+    <div id="panel-activos" hidden>
+      <div class="field"><input id="activos-buscar" placeholder="Buscar por nombre, código o cliente" oninput="renderActivos()" autocomplete="off"></div>
+      <div id="lista-activos"></div>
+    </div>
+
+    <div id="panel-gastos" hidden>
+      <button class="btn fab" onclick="abrirGasto(null)">+ Cargar gasto con foto de factura</button>
+      <div id="lista-gastos"></div>
+    </div>
+  </div>
+
+  <!-- Detalle de una OT: línea de tiempo, fotos, gastos y cierre -->
+  <div id="vista-ot" hidden>
+    <button class="btn ghost sm" style="width:auto;margin-bottom:12px" onclick="volverALista()">← Volver</button>
+    <div class="card">
+      <h2 id="ot-titulo" style="margin-bottom:4px"></h2>
+      <div id="ot-meta" class="meta" style="color:var(--muted);font-size:12px;margin-bottom:8px"></div>
+      <div id="ot-desc" style="font-size:14px;margin-bottom:4px"></div>
+    </div>
+    <div class="card">
+      <div class="sec-titulo" style="margin-top:0">Avance del trabajo</div>
+      <div class="grid2">
+        <button class="btn evt" data-evt="llegada" onclick="registrarEventoUI('llegada')">📍 Llegué</button>
+        <button class="btn evt" data-evt="inicio" onclick="registrarEventoUI('inicio')">▶ Comencé</button>
+        <button class="btn evt warn" data-evt="hallazgo" onclick="registrarEventoUI('hallazgo', true)">⚠ Encontré algo fuera de lo pedido</button>
+        <button class="btn evt warn" data-evt="repuesto_necesario" onclick="registrarEventoUI('repuesto_necesario', true)">🔧 Necesito un repuesto</button>
+        <button class="btn evt" data-evt="repuesto_conseguido" onclick="registrarEventoUI('repuesto_conseguido', true)">📦 Compré / recibí el repuesto</button>
+        <button class="btn evt" data-evt="pausa" onclick="registrarEventoUI('pausa', true)">⏸ Pausa</button>
+        <button class="btn evt" data-evt="nota" onclick="registrarEventoUI('nota', true)">📝 Agregar nota</button>
+      </div>
+      <div class="sec-titulo">Fotos y gastos</div>
+      <div class="grid2">
+        <button class="btn evt" onclick="abrirFoto()">📷 Foto del equipo / pieza</button>
+        <button class="btn evt" onclick="abrirGasto(window.OT_ACTUAL && window.OT_ACTUAL.id)">🧾 Gasto con factura</button>
+      </div>
+      <div class="sec-titulo">Línea de tiempo</div>
+      <div id="ot-timeline"><div class="empty">Sin eventos todavía.</div></div>
+    </div>
+    <button class="btn" onclick="abrirCierre(window.OT_ACTUAL.id)">Finalizar y cerrar la OT</button>
+  </div>
+
+  <!-- Nueva OT correctiva -->
+  <div id="vista-nueva-ot" hidden>
+    <button class="btn ghost sm" style="width:auto;margin-bottom:12px" onclick="volverALista()">← Volver</button>
+    <div class="card">
+      <h2 style="margin-bottom:12px">Nueva OT correctiva</h2>
+      <div id="nueva-err" class="err"></div>
+      <div class="field"><label>Activo</label>
+        <input id="nueva-activo-buscar" placeholder="Buscar activo" oninput="filtrarSelectActivos()" autocomplete="off" style="margin-bottom:6px">
+        <select id="nueva-activo" size="5"></select>
+      </div>
+      <div class="field"><label>Tipo</label>
+        <select id="nueva-tipo"><option value="correctivo">Correctivo</option><option value="emergencia">Emergencia</option></select></div>
+      <div class="field"><label>Prioridad</label>
+        <select id="nueva-prioridad"><option>Media</option><option>Alta</option><option>Baja</option></select></div>
+      <div class="field"><label>¿Qué pasa?</label><textarea id="nueva-desc" placeholder="Describí la falla o el pedido"></textarea></div>
+      <button class="btn" onclick="crearOTCampo()">Crear OT</button>
+    </div>
+  </div>
+
+  <!-- Ficha de activo (solo lectura) -->
+  <div id="vista-activo" hidden>
+    <button class="btn ghost sm" style="width:auto;margin-bottom:12px" onclick="volverALista()">← Volver</button>
+    <div class="card"><div id="activo-ficha"></div></div>
+    <div class="card"><div class="sec-titulo" style="margin-top:0">Historial de OT</div><div id="activo-historial"></div></div>
+  </div>
+
+  <!-- Foto de equipo / pieza -->
+  <div id="vista-foto" hidden>
+    <button class="btn ghost sm" style="width:auto;margin-bottom:12px" onclick="volverAOT()">← Volver</button>
+    <div class="card">
+      <h2 style="margin-bottom:12px">Foto del trabajo</h2>
+      <div id="foto-err" class="err"></div>
+      <div class="field"><label>Qué muestra</label>
+        <select id="foto-etiqueta"><option>Antes</option><option>Después</option><option>Estado de pieza</option><option>Hallazgo</option><option>Otro</option></select></div>
+      <div class="field"><label>Foto</label><input id="foto-archivo" type="file" accept="image/*" capture="environment" onchange="previsualizar('foto-archivo','foto-prev')"></div>
+      <img id="foto-prev" class="foto-prev" hidden alt="">
+      <button class="btn" style="margin-top:12px" onclick="guardarFoto()">Guardar foto</button>
+    </div>
+  </div>
+
+  <!-- Gasto con foto de factura -->
+  <div id="vista-gasto" hidden>
+    <button class="btn ghost sm" style="width:auto;margin-bottom:12px" onclick="volverDeGasto()">← Volver</button>
+    <div class="card">
+      <h2 style="margin-bottom:12px">Gasto del trabajo</h2>
+      <div id="gasto-err" class="err"></div>
+      <div class="field"><label>OT</label><select id="gasto-ot"></select></div>
+      <div class="field"><label>Concepto</label><input id="gasto-concepto" placeholder="Ej.: capacitor 45uF, flete, combustible" autocomplete="off"></div>
+      <div class="field"><label>Monto total ($)</label><input id="gasto-monto" type="number" inputmode="decimal" step="0.01"></div>
+      <div class="field"><label>Proveedor / comercio</label><input id="gasto-proveedor" autocomplete="off"></div>
+      <div class="field"><label>N° de comprobante (opcional)</label><input id="gasto-numero" autocomplete="off"></div>
+      <div class="field"><label>Lo pagó</label>
+        <select id="gasto-pagado"><option value="tecnico">Yo (a reintegrar)</option><option value="empresa">La empresa</option></select></div>
+      <div class="field"><label>Foto de la factura o ticket</label><input id="gasto-archivo" type="file" accept="image/*" capture="environment" onchange="previsualizar('gasto-archivo','gasto-prev')"></div>
+      <img id="gasto-prev" class="foto-prev" hidden alt="">
+      <button class="btn" style="margin-top:12px" onclick="guardarGasto()">Guardar gasto</button>
+    </div>
   </div>
 
   <div id="vista-cierre" hidden>
-    <button class="btn ghost sm" style="width:auto;margin-bottom:12px" onclick="volverALista()">← Volver</button>
+    <button class="btn ghost sm" style="width:auto;margin-bottom:12px" onclick="volverAOT()">← Volver</button>
     <div class="card">
       <div id="cierre-err" class="err"></div>
       <h2 id="cierre-titulo" style="margin-bottom:12px"></h2>
+
+      <div class="field"><label>¿Cómo quedó el equipo?</label>
+        <select id="cierre-resultado">
+          <option value="fin_funcionando">Funcionando</option>
+          <option value="fin_observacion">En observación</option>
+          <option value="requiere_traslado">Requiere traslado del equipo</option>
+          <option value="requiere_recambio">Requiere baja y recambio</option>
+          <option value="requiere_otro">Requiere otra cosa (aclarar)</option>
+        </select>
+      </div>
+      <div class="field"><label>Observaciones del cierre</label><textarea id="cierre-nota" placeholder="Opcional, obligatorio si no quedó funcionando"></textarea></div>
 
       <div id="cierre-preventivo">
         <div id="cierre-tareas"></div>
@@ -141,11 +282,14 @@ if ('serviceWorker' in navigator) {
 let DB;
 function abrirDB() {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open('gs-campo-db', 1);
+    const req = indexedDB.open('gs-campo-db', 2);
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains('ot_cache')) db.createObjectStore('ot_cache', { keyPath: 'id' });
       if (!db.objectStoreNames.contains('cola')) db.createObjectStore('cola', { keyPath: 'id', autoIncrement: true });
+      // v2: activos (consulta offline) y gastos propios ya cargados.
+      if (!db.objectStoreNames.contains('activos_cache')) db.createObjectStore('activos_cache', { keyPath: 'id' });
+      if (!db.objectStoreNames.contains('gastos_cache')) db.createObjectStore('gastos_cache', { keyPath: 'id' });
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -236,6 +380,8 @@ async function iniciar() {
   document.getElementById('vista-app').hidden = false;
   await cargarOTs();
   await actualizarBannerCola();
+  await cargarActivos();
+  cargarGastos();
 }
 
 // ═══════════════════════════════════════════════
@@ -264,8 +410,21 @@ async function cargarOTs() {
       .in('estado', ['ABIERTA', 'EN_CURSO'])
       .order('prioridad', { ascending: false });
     if (error) throw error;
-    await idbReemplazarTodos('ot_cache', ots || []);
-    renderLista(ots || [], false);
+    // Las OT creadas en el celular que todavía no llegaron al servidor
+    // siguen visibles hasta que se sincronicen.
+    const lista = (ots || []).slice();
+    const idsServidor = new Set(lista.map((o) => o.id));
+    const activos = await idbTodos('activos_cache');
+    for (const it of (await idbTodos('cola')).filter((i) => i.tipo === 'ot_nueva' && !idsServidor.has(i.id))) {
+      const a = activos.find((x) => x.id === it.activo_id) || {};
+      lista.push({
+        id: it.id, activo_id: it.activo_id, tipo: it.tipo_ot, prioridad: it.prioridad, estado: 'ABIERTA',
+        descripcion: it.descripcion, fecha_apertura: it.fecha_apertura, tecnico_asignado: it.tecnico_asignado,
+        activos: { nombre: a.nombre, codigo: a.codigo, categoria_id: a.categoria_id }, ot_repuestos_usados: [],
+      });
+    }
+    await idbReemplazarTodos('ot_cache', lista);
+    renderLista(lista, false);
   } catch (e) {
     const cacheadas = await idbTodos('ot_cache');
     renderLista(cacheadas, true);
@@ -286,14 +445,33 @@ function renderLista(ots, esCache) {
         <div class="activo">${activo.codigo ? activo.codigo + ' — ' : ''}${activo.nombre || o.activo_id || 'Sin activo'}</div>
         <div class="meta">${o.tipo || '—'} · abierta ${o.fecha_apertura || '—'} ${o.prioridad ? `<span class="tag ${prioridadTag}">${o.prioridad}</span>` : ''}</div>
       </div>
-      <button class="btn sm" onclick="abrirCierre('${o.id}')">Cerrar</button>
+      <button class="btn sm" onclick="abrirOT('${o.id}')">Abrir</button>
     </div>`;
   }).join('');
 }
 
+const VISTAS = ['vista-lista', 'vista-ot', 'vista-nueva-ot', 'vista-activo', 'vista-foto', 'vista-gasto', 'vista-cierre'];
+function mostrar(id) {
+  VISTAS.forEach((v) => { document.getElementById(v).hidden = (v !== id); });
+  window.scrollTo(0, 0);
+}
+
 function volverALista() {
-  document.getElementById('vista-cierre').hidden = true;
-  document.getElementById('vista-lista').hidden = false;
+  window.OT_ACTUAL = null;
+  mostrar('vista-lista');
+}
+
+function volverAOT() {
+  if (window.OT_ACTUAL) { renderOT(); mostrar('vista-ot'); } else volverALista();
+}
+
+function cambiarTab(t) {
+  ['ots', 'activos', 'gastos'].forEach((x) => {
+    document.getElementById('tab-' + x).classList.toggle('on', x === t);
+    document.getElementById('panel-' + x).hidden = (x !== t);
+  });
+  if (t === 'activos') renderActivos();
+  if (t === 'gastos') renderGastos();
 }
 
 // ═══════════════════════════════════════════════
@@ -305,8 +483,9 @@ async function abrirCierre(otId) {
   const ot = window.OTS_CACHE[otId];
   if (!ot) return;
   document.getElementById('cierre-err').style.display = 'none';
-  document.getElementById('vista-lista').hidden = true;
-  document.getElementById('vista-cierre').hidden = false;
+  document.getElementById('cierre-resultado').value = 'fin_funcionando';
+  document.getElementById('cierre-nota').value = '';
+  mostrar('vista-cierre');
   document.getElementById('cierre-titulo').textContent =
     (ot.activos ? ot.activos.nombre : ot.activo_id || 'Activo') + ' — ' + otId;
 
@@ -361,6 +540,9 @@ async function confirmarCierre() {
   document.getElementById('cierre-err').style.display = 'none';
   const errFirmas = validarFirmas();
   if (errFirmas) return mostrarErrCierre(errFirmas);
+  const resultado = document.getElementById('cierre-resultado').value;
+  const notaCierre = document.getElementById('cierre-nota').value.trim();
+  if (resultado !== 'fin_funcionando' && !notaCierre) return mostrarErrCierre('Aclará en observaciones por qué no quedó funcionando.');
   const certificado_por = window.YO ? window.YO.nombre : null;
 
   let otCerrada, checklist = null;
@@ -381,6 +563,9 @@ async function confirmarCierre() {
   // Lo que se firma: la OT como queda cerrada, con lo que el técnico ve en pantalla.
   const contenido = contenidoOT(otCerrada, ot.ot_repuestos_usados, checklist);
   accion.firmas = await armarFirmas(contenido);
+  // Cómo quedó el equipo: queda en la línea de tiempo de la OT (va a la
+  // cola antes que el cierre, así que se sincroniza en ese orden).
+  await registrarEvento(ot.id, resultado, notaCierre);
 
   if (navigator.onLine) {
     try {
@@ -393,6 +578,7 @@ async function confirmarCierre() {
       // en vez de perder el trabajo que el técnico ya cargó en pantalla.
     }
   }
+  accion.seq = siguienteSeq();
   await idbAgregar('cola', accion);
   // Optimista: la saca de la lista visible ya mismo -- el técnico no
   // tiene que acordarse de que la cerró "en el aire" sin conexión.
@@ -624,29 +810,501 @@ async function subirFirmas(otId, firmas) {
 // ═══════════════════════════════════════════════
 // COLA — sincroniza los cierres hechos offline apenas vuelve la señal
 // ═══════════════════════════════════════════════
+// La cola guarda TODO lo que se hace en campo: cierres, eventos, fotos,
+// gastos y OT nuevas. Se ejecuta en orden de carga (autoIncrement), así que
+// una OT creada sin señal existe antes que sus eventos y su cierre.
+//
+// Un error de red corta la sincronización y se reintenta cuando vuelve la
+// señal. Un error "de verdad" (la base rechazó el dato: permisos, dato
+// inválido) NO debe trabar a todo lo que viene detrás: ese ítem se marca
+// como fallido, se avisa en pantalla, y la cola sigue.
+// Orden de carga. La clave de la cola es el id del propio registro (uuid), así
+// que idbTodos() los devuelve ordenados alfabéticamente, NO por orden de
+// carga: sin esto, un evento sobre una OT creada sin señal podía intentar
+// guardarse antes que la OT (clave foránea). Los registros viejos (cierres
+// hechos con la versión anterior) no tienen 'seq' y van primero.
+let _seq = 0;
+function siguienteSeq() { return Date.now() * 1000 + (_seq++ % 1000); }
+function porOrdenDeCarga(items) {
+  return items.slice().sort((a, b) => ((a.seq || 0) - (b.seq || 0)) || (Number(a.id) || 0) - (Number(b.id) || 0));
+}
+
+function esErrorDeRed(e) {
+  if (!navigator.onLine) return true;
+  const m = String((e && e.message) || e || '');
+  return e instanceof TypeError || /failed to fetch|networkerror|network request failed|load failed|timeout/i.test(m);
+}
+
+function textoItem(it) {
+  if (it.tipo === 'evento') return 'evento';
+  if (it.tipo === 'foto') return 'foto';
+  if (it.tipo === 'gasto') return 'gasto';
+  if (it.tipo === 'ot_nueva') return 'OT nueva';
+  return 'cierre';
+}
+
 async function actualizarBannerCola() {
-  const pendientes = await idbTodos('cola');
-  const banner = document.getElementById('banner-cola');
-  banner.hidden = pendientes.length === 0;
+  const todos = await idbTodos('cola');
+  const pendientes = todos.filter((i) => !i.fallida);
+  const fallidas = todos.filter((i) => i.fallida);
+  document.getElementById('banner-cola').hidden = pendientes.length === 0;
   document.getElementById('banner-cola-texto').textContent =
-    `${pendientes.length} cierre${pendientes.length === 1 ? '' : 's'} pendiente${pendientes.length === 1 ? '' : 's'} de sincronizar`;
+    `${pendientes.length} registro${pendientes.length === 1 ? '' : 's'} pendiente${pendientes.length === 1 ? '' : 's'} de sincronizar`;
+  document.getElementById('banner-fallidas').hidden = fallidas.length === 0;
+  if (fallidas.length) {
+    document.getElementById('banner-fallidas-texto').textContent =
+      `${fallidas.length} registro${fallidas.length === 1 ? '' : 's'} no se pudo${fallidas.length === 1 ? '' : 'ieron'} guardar (${textoItem(fallidas[0])}: ${fallidas[0].error || 'error'}). Avisá a la oficina si se repite.`;
+  }
+}
+
+async function ejecutarItem(it) {
+  if (it.tipo === 'cierre_preventivo' || it.tipo === 'cierre_correctivo') return ejecutarCierre(it);
+  if (it.tipo === 'evento') return ejecutarEvento(it);
+  if (it.tipo === 'foto') return ejecutarFoto(it);
+  if (it.tipo === 'gasto') return ejecutarGasto(it);
+  if (it.tipo === 'ot_nueva') return ejecutarOTNueva(it);
+  throw new Error('Tipo de registro desconocido: ' + it.tipo);
+}
+
+// Intenta mandar ya; si no hay señal lo deja en la cola. Nunca tira.
+async function despacharOCola(item) {
+  item.seq = siguienteSeq();
+  if (navigator.onLine) {
+    try { await ejecutarItem(item); return 'enviado'; }
+    catch (e) {
+      if (!esErrorDeRed(e)) { item.fallida = true; item.error = (e && e.message) || String(e); }
+    }
+  }
+  await idbAgregar('cola', item);
+  await actualizarBannerCola();
+  return 'en cola';
 }
 
 async function sincronizarCola() {
-  if (!navigator.onLine) return;
-  const pendientes = await idbTodos('cola');
-  for (const item of pendientes) {
-    try {
-      await ejecutarCierre(item);
-      await idbBorrar('cola', item.id);
-    } catch (e) {
-      // Sigue sin conexión de verdad (o falló por otra razón) -- se
-      // reintenta en el próximo 'online' o el próximo login, no se pierde.
-      break;
+  if (!navigator.onLine || window.SINCRONIZANDO) return;
+  window.SINCRONIZANDO = true;
+  try {
+    const pendientes = porOrdenDeCarga((await idbTodos('cola')).filter((i) => !i.fallida));
+    for (const item of pendientes) {
+      try {
+        await ejecutarItem(item);
+        await idbBorrar('cola', item.id);
+      } catch (e) {
+        if (esErrorDeRed(e)) break; // sigue sin señal de verdad: reintenta en el próximo 'online'
+        item.fallida = true; item.error = (e && e.message) || String(e);
+        await idbPut('cola', item);
+      }
     }
-  }
+  } finally { window.SINCRONIZANDO = false; }
   await actualizarBannerCola();
   await cargarOTs();
+  if (!document.getElementById('vista-ot').hidden) cargarEventos();
+}
+
+async function reintentarFallidas() {
+  const todos = await idbTodos('cola');
+  for (const i of todos.filter((x) => x.fallida)) { delete i.fallida; delete i.error; await idbPut('cola', i); }
+  await actualizarBannerCola();
+  sincronizarCola();
+}
+
+// ═══════════════════════════════════════════════
+// AVISOS CORTOS (sin librerías)
+// ═══════════════════════════════════════════════
+function aviso(texto) {
+  const el = document.createElement('div');
+  el.textContent = texto;
+  el.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1a1916;color:#fff;padding:10px 16px;border-radius:999px;font-size:13px;z-index:20;max-width:90%;text-align:center';
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2600);
+}
+
+function posicionRapida() {
+  return new Promise((resolve) => {
+    if (!navigator.geolocation) return resolve({});
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
+      () => resolve({}), { enableHighAccuracy: false, timeout: 4000, maximumAge: 60000 });
+  });
+}
+
+// ═══════════════════════════════════════════════
+// DETALLE DE OT + LÍNEA DE TIEMPO DE EVENTOS
+// (supabase/migrations/20261214000002_campo_eventos_gastos_fotos.sql)
+// ═══════════════════════════════════════════════
+window.OT_ACTUAL = null;
+window.EVENTOS_OT = {}; // otId -> eventos traídos del servidor
+
+const ETIQUETA_EVENTO = {
+  llegada: '📍 Llegó al lugar', inicio: '▶ Comenzó el trabajo', pausa: '⏸ Pausa',
+  hallazgo: '⚠ Encontró algo fuera de lo pedido', repuesto_necesario: '🔧 Necesita un repuesto',
+  repuesto_conseguido: '📦 Compró / recibió el repuesto', fin_funcionando: '✅ Quedó funcionando',
+  fin_observacion: '👁 Quedó en observación', requiere_traslado: '🚚 Requiere traslado del equipo',
+  requiere_recambio: '♻ Requiere baja y recambio', requiere_otro: '❗ Requiere otra cosa', nota: '📝 Nota',
+};
+
+function abrirOT(id) {
+  const ot = window.OTS_CACHE[id];
+  if (!ot) return;
+  window.OT_ACTUAL = ot;
+  renderOT();
+  mostrar('vista-ot');
+  cargarEventos();
+}
+
+function renderOT() {
+  const ot = window.OT_ACTUAL;
+  if (!ot) return;
+  const a = ot.activos || {};
+  document.getElementById('ot-titulo').textContent = (a.codigo ? a.codigo + ' — ' : '') + (a.nombre || ot.activo_id || 'Sin activo');
+  document.getElementById('ot-meta').textContent = `${ot.id} · ${ot.tipo || '—'} · ${ot.prioridad || '—'} · ${ot.estado}`;
+  document.getElementById('ot-desc').textContent = ot.descripcion || '';
+  renderTimeline();
+}
+
+async function cargarEventos() {
+  const ot = window.OT_ACTUAL;
+  if (!ot || !navigator.onLine) return;
+  try {
+    const { data, error } = await sb.from('ot_eventos').select('*').eq('ot_id', ot.id).order('ocurrido_en_dispositivo');
+    if (error) throw error;
+    window.EVENTOS_OT[ot.id] = data || [];
+  } catch (e) { /* queda lo que haya */ }
+  if (window.OT_ACTUAL && window.OT_ACTUAL.id === ot.id) renderTimeline();
+}
+
+async function renderTimeline() {
+  const ot = window.OT_ACTUAL;
+  if (!ot) return;
+  const remotos = (window.EVENTOS_OT[ot.id] || []).map((e) => ({ id: e.id, evento: e.tipo, nota: e.nota, cuando: e.ocurrido_en_dispositivo, pend: false }));
+  const idsRemotos = new Set(remotos.map((e) => e.id));
+  const locales = (await idbTodos('cola'))
+    .filter((i) => i.tipo === 'evento' && i.ot_id === ot.id && !idsRemotos.has(i.id))
+    .map((i) => ({ id: i.id, evento: i.evento, nota: i.nota, cuando: i.ocurrido, pend: true }));
+  const todos = remotos.concat(locales).sort((a, b) => String(a.cuando).localeCompare(String(b.cuando)));
+  const hechos = new Set(todos.map((e) => e.evento));
+  document.querySelectorAll('#vista-ot [data-evt]').forEach((b) => b.classList.toggle('hecho', ['llegada', 'inicio'].includes(b.dataset.evt) && hechos.has(b.dataset.evt)));
+  document.getElementById('ot-timeline').innerHTML = todos.length
+    ? todos.map((e) => {
+        const h = new Date(e.cuando).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+        return `<div class="linea"><span class="hora">${h}</span><div>${ETIQUETA_EVENTO[e.evento] || escHTML(e.evento)}${e.pend ? ' <span class="pend">⏳ sin sincronizar</span>' : ''}${e.nota ? `<div style="color:var(--muted)">${escHTML(e.nota)}</div>` : ''}</div></div>`;
+      }).join('')
+    : '<div class="empty">Sin eventos todavía.</div>';
+}
+
+async function registrarEvento(otId, evento, nota) {
+  const pos = await posicionRapida();
+  const it = {
+    tipo: 'evento', id: nuevoUUID(), ot_id: otId, evento, nota: nota || null,
+    lat: pos.lat == null ? null : pos.lat, lng: pos.lng == null ? null : pos.lng,
+    ocurrido: new Date().toISOString(),
+    nombre: window.YO ? window.YO.nombre : null,
+  };
+  return despacharOCola(it);
+}
+
+async function ejecutarEvento(it) {
+  const { error } = await sb.from('ot_eventos').insert({
+    id: it.id, ot_id: it.ot_id, tipo: it.evento, nota: it.nota, lat: it.lat, lng: it.lng,
+    ocurrido_en_dispositivo: it.ocurrido, nombre: it.nombre,
+  });
+  if (error && error.code !== '23505') throw error;
+  // Al comenzar, la OT pasa a EN_CURSO (solo si todavía estaba ABIERTA).
+  if (it.evento === 'inicio') {
+    const { error: e2 } = await sb.from('ordenes_trabajo').update({ estado: 'EN_CURSO' }).eq('id', it.ot_id).eq('estado', 'ABIERTA');
+    if (e2) throw e2;
+  }
+}
+
+const PREGUNTA_EVENTO = {
+  hallazgo: '¿Qué encontraste fuera de lo pedido?',
+  repuesto_necesario: '¿Qué repuesto necesitás? (modelo / cantidad)',
+  repuesto_conseguido: '¿Dónde lo conseguiste? (opcional)',
+  pausa: '¿Por qué parás? (opcional)',
+  nota: 'Nota',
+};
+const NOTA_OBLIGATORIA = new Set(['hallazgo', 'repuesto_necesario', 'nota']);
+
+async function registrarEventoUI(evento, pedirNota) {
+  const ot = window.OT_ACTUAL;
+  if (!ot) return;
+  let nota = null;
+  if (pedirNota) {
+    nota = prompt(PREGUNTA_EVENTO[evento] || 'Detalle');
+    if (nota === null) return;
+    nota = nota.trim();
+    if (!nota && NOTA_OBLIGATORIA.has(evento)) return aviso('Escribí un detalle para registrarlo.');
+  }
+  const r = await registrarEvento(ot.id, evento, nota);
+  if (evento === 'inicio' && ot.estado === 'ABIERTA') { ot.estado = 'EN_CURSO'; renderOT(); }
+  aviso(r === 'enviado' ? 'Registrado' : 'Guardado — se envía al volver la señal');
+  if (navigator.onLine) await cargarEventos(); else await renderTimeline();
+  if (evento === 'hallazgo' && confirm('¿Querés sacarle una foto al hallazgo?')) abrirFoto('Hallazgo');
+}
+
+// ═══════════════════════════════════════════════
+// FOTOS (equipos, piezas, hallazgos) → documentos_ot, tipo 'Foto'
+// ═══════════════════════════════════════════════
+async function comprimirImagen(file, maxLado = 1600, calidad = 0.72) {
+  let bmp;
+  try { bmp = await createImageBitmap(file); }
+  catch (e) {
+    bmp = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(file); });
+  }
+  const w = bmp.width || bmp.naturalWidth, h = bmp.height || bmp.naturalHeight;
+  const k = Math.min(1, maxLado / Math.max(w, h));
+  const c = document.createElement('canvas');
+  c.width = Math.round(w * k); c.height = Math.round(h * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise((res, rej) => c.toBlob((b) => b ? res(b) : rej(new Error('No se pudo procesar la imagen')), 'image/jpeg', calidad));
+}
+
+function previsualizar(inputId, imgId) {
+  const f = document.getElementById(inputId).files[0];
+  const img = document.getElementById(imgId);
+  if (!f) { img.hidden = true; return; }
+  img.src = URL.createObjectURL(f);
+  img.hidden = false;
+}
+
+function abrirFoto(etiqueta) {
+  document.getElementById('foto-err').style.display = 'none';
+  document.getElementById('foto-archivo').value = '';
+  document.getElementById('foto-prev').hidden = true;
+  document.getElementById('foto-etiqueta').value = etiqueta || 'Antes';
+  mostrar('vista-foto');
+}
+
+async function guardarFoto() {
+  const ot = window.OT_ACTUAL;
+  const f = document.getElementById('foto-archivo').files[0];
+  const err = document.getElementById('foto-err');
+  if (!ot) return;
+  if (!f) { err.textContent = 'Sacá o elegí una foto primero.'; err.style.display = 'block'; return; }
+  const etiqueta = document.getElementById('foto-etiqueta').value;
+  let blob;
+  try { blob = await comprimirImagen(f); } catch (e) { err.textContent = e.message; err.style.display = 'block'; return; }
+  const r = await despacharOCola({
+    tipo: 'foto', id: nuevoUUID(), ot_id: ot.id, etiqueta, blob,
+    nombre_archivo: `${etiqueta.toLowerCase().replace(/\s+/g, '-')}.jpg`,
+    subido_por: window.YO ? window.YO.nombre : null, fecha: new Date().toISOString().slice(0, 10),
+  });
+  aviso(r === 'enviado' ? 'Foto guardada' : 'Foto guardada — se sube al volver la señal');
+  volverAOT();
+}
+
+async function ejecutarFoto(it) {
+  const path = `${it.ot_id}/${it.id}.jpg`;
+  const { error: eImg } = await sb.storage.from('ot-documentos').upload(path, it.blob, { contentType: 'image/jpeg', upsert: false });
+  if (eImg && !/exist|duplicate/i.test(eImg.message || '')) throw eImg;
+  const { error } = await sb.from('documentos_ot').insert({
+    id: it.id, ot_id: it.ot_id, tipo: 'Foto', etiqueta: it.etiqueta,
+    storage_path: path, nombre_archivo: it.nombre_archivo, subido_por: it.subido_por, fecha: it.fecha,
+  });
+  if (error && error.code !== '23505') throw error;
+}
+
+// ═══════════════════════════════════════════════
+// GASTOS CON FOTO DE FACTURA → gastos_campo (queda "A conciliar")
+// ═══════════════════════════════════════════════
+function abrirGasto(otId) {
+  document.getElementById('gasto-err').style.display = 'none';
+  ['gasto-concepto', 'gasto-monto', 'gasto-proveedor', 'gasto-numero', 'gasto-archivo'].forEach((i) => { document.getElementById(i).value = ''; });
+  document.getElementById('gasto-prev').hidden = true;
+  document.getElementById('gasto-pagado').value = 'tecnico';
+  const sel = document.getElementById('gasto-ot');
+  const ots = Object.values(window.OTS_CACHE);
+  sel.innerHTML = '<option value="">— elegí la OT —</option>' + ots.map((o) => {
+    const a = o.activos || {};
+    return `<option value="${escHTML(o.id)}">${escHTML(o.id)} · ${escHTML(a.nombre || o.activo_id || '')}</option>`;
+  }).join('');
+  sel.value = otId || '';
+  window.GASTO_DESDE_OT = !!otId;
+  mostrar('vista-gasto');
+}
+
+function volverDeGasto() { window.GASTO_DESDE_OT && window.OT_ACTUAL ? volverAOT() : volverALista(); }
+
+async function guardarGasto() {
+  const err = document.getElementById('gasto-err');
+  const falla = (m) => { err.textContent = m; err.style.display = 'block'; };
+  const ot_id = document.getElementById('gasto-ot').value;
+  const concepto = document.getElementById('gasto-concepto').value.trim();
+  const monto = Number(document.getElementById('gasto-monto').value);
+  const f = document.getElementById('gasto-archivo').files[0];
+  if (!ot_id) return falla('Elegí la OT a la que corresponde el gasto.');
+  if (!concepto) return falla('Falta el concepto.');
+  if (!(monto > 0)) return falla('Falta el monto.');
+  if (!f) return falla('Falta la foto de la factura o ticket.');
+  let blob;
+  try { blob = await comprimirImagen(f, 1800, 0.75); } catch (e) { return falla(e.message); }
+  const r = await despacharOCola({
+    tipo: 'gasto', id: nuevoUUID(), ot_id, concepto, monto,
+    proveedor: document.getElementById('gasto-proveedor').value.trim() || null,
+    numero_comprobante: document.getElementById('gasto-numero').value.trim() || null,
+    pagado_por: document.getElementById('gasto-pagado').value,
+    fecha: new Date().toISOString().slice(0, 10), blob, nombre: window.YO ? window.YO.nombre : null,
+  });
+  aviso(r === 'enviado' ? 'Gasto guardado' : 'Gasto guardado — se sube al volver la señal');
+  if (navigator.onLine) cargarGastos();
+  volverDeGasto();
+}
+
+async function ejecutarGasto(it) {
+  const path = `${window.YO.id}/${it.id}.jpg`;
+  const { error: eImg } = await sb.storage.from('gastos-campo').upload(path, it.blob, { contentType: 'image/jpeg', upsert: false });
+  if (eImg && !/exist|duplicate/i.test(eImg.message || '')) throw eImg;
+  const { error } = await sb.from('gastos_campo').insert({
+    id: it.id, ot_id: it.ot_id, fecha: it.fecha, concepto: it.concepto, monto: it.monto,
+    proveedor: it.proveedor, numero_comprobante: it.numero_comprobante, pagado_por: it.pagado_por,
+    foto_path: path, nombre: it.nombre,
+  });
+  if (error && error.code !== '23505') throw error;
+}
+
+async function cargarGastos() {
+  if (!navigator.onLine) return;
+  try {
+    const desde = new Date(Date.now() - 60 * 86400000).toISOString().slice(0, 10);
+    const { data, error } = await sb.from('gastos_campo').select('*').gte('fecha', desde).order('created_at', { ascending: false });
+    if (error) throw error;
+    await idbReemplazarTodos('gastos_cache', data || []);
+  } catch (e) { /* queda el cache */ }
+}
+
+async function renderGastos() {
+  await cargarGastos();
+  const remotos = await idbTodos('gastos_cache');
+  const ids = new Set(remotos.map((g) => g.id));
+  const locales = (await idbTodos('cola')).filter((i) => i.tipo === 'gasto' && !ids.has(i.id));
+  const filas = locales.map((g) => ({ ...g, estado: g.fallida ? 'No se pudo guardar' : '⏳ Sin sincronizar' }))
+    .concat(remotos.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))));
+  const fmt = (n) => '$ ' + Number(n).toLocaleString('es-AR', { maximumFractionDigits: 2 });
+  document.getElementById('lista-gastos').innerHTML = filas.length
+    ? filas.map((g) => `<div class="card"><div class="ot-item"><div class="info">
+        <div class="activo">${escHTML(g.concepto)}</div>
+        <div class="meta">${escHTML(g.fecha)} · ${escHTML(g.ot_id || '')} · ${g.pagado_por === 'empresa' ? 'pagó la empresa' : 'a reintegrar'}</div>
+        <div class="meta"><span class="chip">${escHTML(g.estado)}</span></div></div>
+        <strong>${fmt(g.monto)}</strong></div></div>`).join('')
+    : '<div class="empty">Todavía no cargaste gastos.</div>';
+}
+
+// ═══════════════════════════════════════════════
+// NUEVA OT CORRECTIVA
+// ═══════════════════════════════════════════════
+window.ACTIVOS_LISTA = [];
+
+function abrirNuevaOT() {
+  document.getElementById('nueva-err').style.display = 'none';
+  document.getElementById('nueva-activo-buscar').value = '';
+  document.getElementById('nueva-desc').value = '';
+  document.getElementById('nueva-tipo').value = 'correctivo';
+  document.getElementById('nueva-prioridad').value = 'Media';
+  filtrarSelectActivos();
+  mostrar('vista-nueva-ot');
+}
+
+function etiquetaActivo(a) {
+  const c = a.clientes && a.clientes.nombre ? ' (' + a.clientes.nombre + ')' : '';
+  return (a.codigo ? a.codigo + ' — ' : '') + a.nombre + c;
+}
+
+function filtrarSelectActivos() {
+  const q = document.getElementById('nueva-activo-buscar').value.trim().toLowerCase();
+  const lista = window.ACTIVOS_LISTA.filter((a) => !q || etiquetaActivo(a).toLowerCase().includes(q)).slice(0, 60);
+  document.getElementById('nueva-activo').innerHTML = lista.map((a) => `<option value="${escHTML(a.id)}">${escHTML(etiquetaActivo(a))}</option>`).join('');
+  if (lista.length === 1) document.getElementById('nueva-activo').value = lista[0].id;
+}
+
+async function crearOTCampo() {
+  const err = document.getElementById('nueva-err');
+  const falla = (m) => { err.textContent = m; err.style.display = 'block'; };
+  const activo_id = document.getElementById('nueva-activo').value;
+  const descripcion = document.getElementById('nueva-desc').value.trim();
+  if (!activo_id) return falla('Elegí el activo.');
+  if (!descripcion) return falla('Contá qué pasa.');
+  const activo = window.ACTIVOS_LISTA.find((a) => a.id === activo_id) || {};
+  const it = {
+    tipo: 'ot_nueva', id: 'OT-' + Date.now(), activo_id, empresa_id: activo.empresa_id || null,
+    tipo_ot: document.getElementById('nueva-tipo').value, prioridad: document.getElementById('nueva-prioridad').value,
+    descripcion, tecnico_asignado: window.YO ? window.YO.nombre : null, fecha_apertura: new Date().toISOString().slice(0, 10),
+  };
+  const r = await despacharOCola(it);
+  // La OT queda visible y abierta ya mismo, aunque todavía no haya llegado al servidor.
+  const ot = {
+    id: it.id, activo_id, tipo: it.tipo_ot, prioridad: it.prioridad, estado: 'ABIERTA', descripcion,
+    fecha_apertura: it.fecha_apertura, tecnico_asignado: it.tecnico_asignado,
+    activos: { nombre: activo.nombre, codigo: activo.codigo, categoria_id: activo.categoria_id }, ot_repuestos_usados: [],
+  };
+  window.OTS_CACHE[ot.id] = ot;
+  await idbPut('ot_cache', ot);
+  renderLista(Object.values(window.OTS_CACHE), !navigator.onLine);
+  aviso(r === 'enviado' ? 'OT creada' : 'OT creada — se envía al volver la señal');
+  abrirOT(ot.id);
+}
+
+async function ejecutarOTNueva(it) {
+  const fila = {
+    id: it.id, activo_id: it.activo_id, tipo: it.tipo_ot, prioridad: it.prioridad, estado: 'ABIERTA',
+    descripcion: it.descripcion, tecnico_asignado: it.tecnico_asignado, fecha_apertura: it.fecha_apertura,
+  };
+  if (it.empresa_id) fila.empresa_id = it.empresa_id;
+  const { error } = await sb.from('ordenes_trabajo').insert(fila);
+  if (error && error.code !== '23505') throw error;
+}
+
+// ═══════════════════════════════════════════════
+// ACTIVOS — consulta (solo lectura): ficha e historial
+// ═══════════════════════════════════════════════
+async function cargarActivos() {
+  if (navigator.onLine) {
+    try {
+      const { data, error } = await sb.from('activos')
+        .select('id,codigo,nombre,cliente_id,categoria_id,categoria,marca,modelo,numero_serie,criticidad,estado,ubicacion,empresa_id,fecha_instalacion,clientes(nombre)')
+        .order('nombre').limit(3000);
+      if (error) throw error;
+      await idbReemplazarTodos('activos_cache', data || []);
+    } catch (e) { /* usa el cache */ }
+  }
+  window.ACTIVOS_LISTA = await idbTodos('activos_cache');
+}
+
+function renderActivos() {
+  const q = document.getElementById('activos-buscar').value.trim().toLowerCase();
+  const lista = window.ACTIVOS_LISTA.filter((a) => !q || etiquetaActivo(a).toLowerCase().includes(q) || (a.ubicacion || '').toLowerCase().includes(q)).slice(0, 50);
+  document.getElementById('lista-activos').innerHTML = lista.length
+    ? lista.map((a) => `<div class="card ot-item"><div class="info">
+        <div class="activo">${escHTML(a.codigo ? a.codigo + ' — ' : '')}${escHTML(a.nombre)}</div>
+        <div class="meta">${escHTML((a.clientes && a.clientes.nombre) || '—')}${a.ubicacion ? ' · ' + escHTML(a.ubicacion) : ''}</div></div>
+        <button class="btn sm" onclick="abrirActivo('${escHTML(a.id)}')">Ver</button></div>`).join('')
+    : '<div class="empty">Sin resultados.</div>';
+}
+
+async function abrirActivo(id) {
+  const a = window.ACTIVOS_LISTA.find((x) => x.id === id);
+  if (!a) return;
+  const fila = (k, v) => v ? `<div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--b1);font-size:13px"><span style="color:var(--muted)">${k}</span><span style="text-align:right">${escHTML(v)}</span></div>` : '';
+  document.getElementById('activo-ficha').innerHTML =
+    `<h2 style="margin-bottom:8px">${escHTML(a.nombre)}</h2>` +
+    fila('Código', a.codigo) + fila('Cliente', a.clientes && a.clientes.nombre) + fila('Ubicación', a.ubicacion) +
+    fila('Marca', a.marca) + fila('Modelo', a.modelo) + fila('N° de serie', a.numero_serie) +
+    fila('Criticidad', a.criticidad) + fila('Instalado', a.fecha_instalacion) + fila('Estado', a.estado);
+  const hist = document.getElementById('activo-historial');
+  hist.innerHTML = '<div class="empty">Cargando…</div>';
+  mostrar('vista-activo');
+  if (!navigator.onLine) { hist.innerHTML = '<div class="empty">El historial se ve con señal.</div>'; return; }
+  try {
+    const { data, error } = await sb.from('ordenes_trabajo')
+      .select('id,tipo,estado,fecha_apertura,fecha_cierre,descripcion,certificado_por')
+      .eq('activo_id', id).order('fecha_apertura', { ascending: false }).limit(40);
+    if (error) throw error;
+    hist.innerHTML = (data || []).length
+      ? data.map((o) => `<div class="linea"><span class="hora">${escHTML(o.fecha_apertura || '')}</span><div>
+          <strong>${escHTML(o.tipo || '')}</strong> · ${escHTML(o.estado)}${o.fecha_cierre ? ' · cerrada ' + escHTML(o.fecha_cierre) : ''}
+          ${o.descripcion ? `<div style="color:var(--muted)">${escHTML(o.descripcion)}</div>` : ''}
+          ${o.certificado_por ? `<div style="color:var(--muted)">Ejecutó: ${escHTML(o.certificado_por)}</div>` : ''}</div></div>`).join('')
+      : '<div class="empty">Sin OT registradas para este activo.</div>';
+  } catch (e) { hist.innerHTML = '<div class="empty">No se pudo cargar el historial.</div>'; }
 }
 
 // ═══════════════════════════════════════════════

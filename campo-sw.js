@@ -13,7 +13,9 @@
 // v3 (2026-11-19): campo.html suma la firma en pantalla al cierre de OT.
 // El shell es cache-first, así que sin cambiar el nombre los teléfonos
 // seguirían abriendo el campo.html viejo (sin firma).
-const CACHE_NAME = 'gs-campo-v3';
+// v4 (2026-12-14): campo.html suma detalle de OT con eventos, fotos, gastos,
+// OT correctiva y consulta de activos (mismo motivo: el shell es cache-first).
+const CACHE_NAME = 'gs-campo-v4';
 const SHELL = [
   './campo.html',
   './campo-manifest.json',

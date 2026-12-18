@@ -608,7 +608,13 @@ tr:hover td{background:var(--bg)}
 
 <!-- PERSONAL -->
 <div class="page" id="page-personal">
-  <div class="ph"><div><h1>Personal</h1><p>Padrón de personas — técnicos, administrativos, jefes y gerentes. Usado para asignar técnicos a Órdenes de Trabajo.</p></div></div>
+  <div class="ph"><div><h1>Personal</h1><p>Padrón de personas — técnicos, administrativos, jefes y gerentes. Usado para asignar técnicos a Órdenes de Trabajo.</p></div>
+    <div class="area-tabs" id="personal-tabs" style="display:none">
+      <button class="area-badge obras active" id="per-tab-padron" onclick="cambiarVistaPersonal('padron')">Padrón</button>
+      <button class="area-badge mant" id="per-tab-sueldos" onclick="cambiarVistaPersonal('sueldos')">Sueldos</button>
+    </div>
+  </div>
+  <div id="personal-vista-padron">
   <div class="row-actions" id="personal-actions" style="display:none"><button class="btn" onclick="toggleForm('personal')">+ Nueva persona</button></div>
   <div class="card" id="personal-form" style="display:none">
     <div id="personal-err" class="form-err" style="display:none"></div>
@@ -631,6 +637,29 @@ tr:hover td{background:var(--bg)}
     <button class="btn ghost" id="personal-btn-cancelar" onclick="cancelarEdicionPersonal()" style="display:none">Cancelar edición</button>
   </div>
   <div class="card"><div class="tbl-wrap"><table><thead><tr><th>Nombre</th><th>Perfil</th><th>Especialidad</th><th>Email</th><th>Teléfono</th><th>Estado</th><th></th></tr></thead><tbody id="tbl-personal"></tbody></table></div></div>
+  </div>
+  <div id="personal-vista-sueldos" style="display:none">
+    <div class="card" id="pago-form" style="display:none">
+      <div id="pago-err" class="form-err" style="display:none"></div>
+      <div class="form-grid">
+        <div class="field"><label>Persona</label><input id="pago-nombre" disabled></div>
+        <div class="field"><label>Cómo cobra</label>
+          <select id="pago-modalidad" onchange="pagoModalidadCambio()">
+            <option value="Fijo">Fijo (sueldo mensual)</option>
+            <option value="Por día">Por día</option>
+          </select>
+        </div>
+        <div class="field" id="pago-valor-dia-wrap" style="display:none"><label>Valor por día ($)</label><input type="number" min="0" step="1000" id="pago-valor-dia"></div>
+      </div>
+      <p style="color:var(--muted);font-size:12px;margin:0 0 10px">El sueldo mensual de una persona con pago fijo se carga y se cambia en Financiero → Gastos fijos.</p>
+      <button class="btn" onclick="guardarPago()">Guardar</button>
+      <button class="btn ghost" onclick="cancelarPago()">Cancelar</button>
+    </div>
+    <div class="card"><div class="tbl-wrap"><table>
+      <thead><tr><th>Persona</th><th>Perfil</th><th>Cómo cobra</th><th>Sueldo mensual</th><th>Valor por día</th><th>Monotributo</th><th>Aguinaldo (dic)</th><th>Costo fijo mensual</th><th></th></tr></thead>
+      <tbody id="tbl-sueldos"></tbody>
+    </table></div></div>
+  </div>
 </div>
 
 <!-- CATEGORIAS DE ACTIVO -->
@@ -3018,6 +3047,10 @@ async function cargarModulosGestion(clientes, proyectos, proyectoInfo, clienteNo
       <td>${puedeEditarGto ? `<button class="btn ghost" onclick="editarGastoFijo(window.GASTOS_CACHE['${g.id}'])">Editar</button> <button class="btn ghost" onclick="eliminarGastoFijo('${g.id}')">✕</button>` : ''}</td>
     </tr>`).join('') || '<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:20px">Sin gastos fijos cargados</td></tr>';
 
+  // Personal > pestaña Sueldos (quién cobra cuánto y si es fijo o por día). El rol tecnico no la ve.
+  const { data: pagosPersonal } = await sb.from('personal_pago').select('*');
+  renderSueldosPersonal(gastosFijos || [], pagosPersonal || []);
+
   // Movimientos (libro de caja completo, orden más reciente primero)
   const { data: movsTabla } = await sb.from('movimientos').select('*').order('fecha',{ascending:false});
   window.MOVS_CACHE = {}; (movsTabla||[]).forEach(m => window.MOVS_CACHE[m.id] = m);
@@ -5121,6 +5154,93 @@ async function eliminarPersonal(id) {
   if (!confirm('¿Eliminar esta persona del padrón? Esta acción no se puede deshacer.')) return;
   const { error } = await sb.from('personal').delete().eq('id', id);
   if (error) return alert('No se pudo eliminar: ' + error.message);
+  await cargarTodo();
+}
+
+// ── Personal > Sueldos ──
+let EDITANDO_PAGO_ID = null;
+
+function cambiarVistaPersonal(vista) {
+  document.getElementById('personal-vista-padron').style.display = vista === 'padron' ? 'block' : 'none';
+  document.getElementById('personal-vista-sueldos').style.display = vista === 'sueldos' ? 'block' : 'none';
+  document.getElementById('per-tab-padron').classList.toggle('active', vista === 'padron');
+  document.getElementById('per-tab-sueldos').classList.toggle('active', vista === 'sueldos');
+}
+
+function renderSueldosPersonal(gastos, pagos) {
+  const tabs = document.getElementById('personal-tabs');
+  if (!tabs) return;
+  // Sin acceso a plata (tecnico): no se muestra la pestaña
+  if (ROL === 'tecnico') { tabs.style.display = 'none'; return; }
+  tabs.style.display = 'flex';
+  window.PAGOS_CACHE = {}; pagos.forEach(p => window.PAGOS_CACHE[p.personal_id] = p);
+  const activos = gastos.filter(g => g.activo);
+  const suma = (pid, tipo) => activos.filter(g => g.tipo === tipo && g.personal_id === pid).reduce((s, g) => s + Number(g.monto), 0);
+  const sumaAgui = pid => activos.filter(g => g.tipo === 'Aguinaldo' && g.personal_id === pid && g.meses && g.meses.includes(12)).reduce((s, g) => s + Number(g.monto), 0);
+  const puedeEditar = PUEDE_EDITAR.costos_fijos(ROL);
+  const filas = [];
+  Object.values(window.PERSONAL_CACHE || {}).filter(p => p.activo !== false).forEach(p => {
+    const pago = window.PAGOS_CACHE[p.id] || { modalidad: 'Fijo', valor_dia: null };
+    filas.push({ id: p.id, nombre: p.nombre, perfil: p.perfil, modalidad: pago.modalidad, valor_dia: pago.valor_dia,
+      sueldo: suma(p.id, 'Sueldo'), mono: suma(p.id, 'Monotributo'), agui: sumaAgui(p.id), editable: true });
+  });
+  // Socios: tienen sueldo en gastos fijos pero no están en el padrón
+  activos.filter(g => g.tipo === 'Sueldo' && !g.personal_id).forEach(g => {
+    filas.push({ id: null, nombre: String(g.concepto).replace(/^[^-]+-\s*/, ''), perfil: 'Socio', modalidad: 'Fijo', valor_dia: null,
+      sueldo: Number(g.monto), mono: 0, agui: activos.filter(a => a.tipo === 'Aguinaldo' && !a.personal_id && a.meses && a.meses.includes(12) && String(a.concepto).endsWith(String(g.concepto).replace(/^[^-]+-\s*/, ''))).reduce((s, a) => s + Number(a.monto), 0), editable: false });
+  });
+  filas.sort((a, b) => (b.sueldo + b.mono) - (a.sueldo + a.mono) || a.nombre.localeCompare(b.nombre));
+  const m = n => n ? fmtMoney(n) : '—';
+  let tSueldo = 0, tMono = 0, tAgui = 0;
+  const html = filas.map(f => {
+    tSueldo += f.sueldo; tMono += f.mono; tAgui += f.agui;
+    const porDia = f.modalidad === 'Por día';
+    return `<tr>
+      <td>${f.nombre}</td><td>${f.perfil}</td>
+      <td><span class="tag ${porDia ? 'w' : 'ok'}">${f.modalidad}</span></td>
+      <td style="font-family:var(--mono)">${porDia ? '—' : m(f.sueldo)}</td>
+      <td style="font-family:var(--mono)">${porDia ? (f.valor_dia ? fmtMoney(Number(f.valor_dia)) : 'Sin cargar') : '—'}</td>
+      <td style="font-family:var(--mono)">${m(f.mono)}</td>
+      <td style="font-family:var(--mono)">${m(f.agui)}</td>
+      <td style="font-family:var(--mono);font-weight:700">${porDia ? '—' : fmtMoney(f.sueldo + f.mono)}</td>
+      <td>${puedeEditar && f.editable ? `<button class="btn ghost" onclick="editarPago('${f.id}')">Editar</button>` : ''}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('tbl-sueldos').innerHTML = (html || '<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:20px">Sin personal cargado</td></tr>')
+    + (filas.length ? `<tr style="font-weight:700"><td colspan="3">Total (pago fijo)</td><td style="font-family:var(--mono)">${fmtMoney(tSueldo)}</td><td></td><td style="font-family:var(--mono)">${fmtMoney(tMono)}</td><td style="font-family:var(--mono)">${fmtMoney(tAgui)}</td><td style="font-family:var(--mono)">${fmtMoney(tSueldo + tMono)}</td><td></td></tr>` : '');
+}
+
+function pagoModalidadCambio() {
+  document.getElementById('pago-valor-dia-wrap').style.display = document.getElementById('pago-modalidad').value === 'Por día' ? 'block' : 'none';
+}
+
+function editarPago(personalId) {
+  const p = (window.PERSONAL_CACHE || {})[personalId];
+  const pago = (window.PAGOS_CACHE || {})[personalId] || { modalidad: 'Fijo', valor_dia: null };
+  EDITANDO_PAGO_ID = personalId;
+  document.getElementById('pago-nombre').value = p ? p.nombre : personalId;
+  document.getElementById('pago-modalidad').value = pago.modalidad || 'Fijo';
+  document.getElementById('pago-valor-dia').value = pago.valor_dia || '';
+  pagoModalidadCambio();
+  document.getElementById('pago-err').style.display = 'none';
+  document.getElementById('pago-form').style.display = 'block';
+  document.getElementById('pago-form').scrollIntoView({ behavior: 'smooth' });
+}
+
+function cancelarPago() {
+  EDITANDO_PAGO_ID = null;
+  document.getElementById('pago-form').style.display = 'none';
+}
+
+async function guardarPago() {
+  if (!EDITANDO_PAGO_ID) return;
+  const modalidad = document.getElementById('pago-modalidad').value;
+  const valor = Number(document.getElementById('pago-valor-dia').value);
+  const err = document.getElementById('pago-err');
+  if (modalidad === 'Por día' && !(valor > 0)) { err.textContent = 'Cargá el valor por día.'; err.style.display = 'block'; return; }
+  const { error } = await sb.from('personal_pago').upsert({ personal_id: EDITANDO_PAGO_ID, modalidad, valor_dia: modalidad === 'Por día' ? valor : null }, { onConflict: 'personal_id' });
+  if (error) { err.textContent = error.message; err.style.display = 'block'; return; }
+  EDITANDO_PAGO_ID = null;
   await cargarTodo();
 }
 

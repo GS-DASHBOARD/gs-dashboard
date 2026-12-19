@@ -285,6 +285,87 @@ tr:hover td{background:var(--bg)}
   .kcard{padding:15px}
   .k-val{font-size:24px}
 }
+/* Calendario de mantenimiento (plan anual) */
+.cal-barra{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.cal-barra .grupo{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.cal-barra select{border:1.5px solid var(--b2);border-radius:7px;padding:7px 10px;font-size:12px;background:var(--white);max-width:220px}
+.cal-barra label.capa{font-size:12px;color:var(--muted);display:inline-flex;gap:5px;align-items:center;cursor:pointer}
+.cal-periodo{font-family:var(--serif);font-size:20px;font-weight:700;min-width:150px;text-align:center}
+.cal-seg{display:inline-flex;border:1.5px solid var(--b2);border-radius:8px;overflow:hidden}
+.cal-seg button{all:unset;padding:7px 14px;font-size:12px;font-weight:600;cursor:pointer;color:var(--muted)}
+.cal-seg button.on{background:var(--txt);color:#fff}
+.cal-seg button:focus-visible,.cal-lnk:focus-visible,.cal-chip:focus-visible,.cal-punto:focus-visible{outline:2px solid var(--mant);outline-offset:1px}
+.cal-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.cal-kpi{background:var(--white);border:1px solid var(--b1);border-radius:13px;padding:14px 16px;box-shadow:var(--shadow-card);border-left:4px solid var(--s3)}
+.cal-kpi .v{font-family:var(--serif);font-size:26px;font-weight:700;line-height:1.1}
+.cal-kpi .l{font-size:10px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-top:2px}
+.cal-kpi .n{font-size:11px;color:var(--muted);margin-top:4px}
+.cal-kpi.bien{border-left-color:var(--good)}.cal-kpi.regular{border-left-color:var(--warn)}.cal-kpi.mal{border-left-color:var(--danger)}
+.cal-kpi.mal .v{color:var(--danger)}
+.cal-scroll{overflow-x:auto}
+.cal-anio{width:100%;border-collapse:separate;border-spacing:0;min-width:980px}
+.cal-anio th,.cal-anio td{border-bottom:1px solid var(--b1);border-right:1px solid var(--b1);padding:6px;vertical-align:top;text-align:left}
+.cal-anio thead th{font-size:10px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:center;background:var(--s2);position:sticky;top:0}
+.cal-anio thead th:first-child,.cal-anio tbody th,.cal-anio tfoot th{text-align:left;width:190px;min-width:190px;font-size:12px;font-weight:600;background:var(--white);position:sticky;left:0;z-index:1}
+.cal-anio thead th:first-child{background:var(--s2)}
+.cal-anio th small,.cal-det small{display:block;font-weight:400;color:var(--muted);font-size:10px}
+.cal-anio td{width:6.4%;min-width:64px}
+.cal-anio .hoy{background:#fbf6e9}
+.cal-anio tfoot th,.cal-anio tfoot td{font-size:10px;font-family:var(--mono);color:var(--muted);text-align:center;background:var(--s2)}
+.cal-anio tfoot th{text-align:left}
+.cal-sub th{font-weight:400!important;font-size:11px!important;padding-left:20px!important}
+.cal-sub td{text-align:center;vertical-align:middle}
+.cal-cod{font-family:var(--mono);font-size:10px;color:var(--muted);display:block}
+.cal-lnk{all:unset;cursor:pointer;font:inherit;color:inherit}
+.cal-lnk:hover{text-decoration:underline}
+.cal-chip{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:4px;width:100%;margin-bottom:3px;padding:3px 5px;border-radius:5px;font-size:10px;line-height:1.25;cursor:pointer;border:1px solid transparent;border-left-width:3px}
+.cal-chip b{font-family:var(--mono);font-size:10px}
+.cal-chip span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cal-chip i{font-style:normal;opacity:.7;font-size:9px;white-space:nowrap}
+.cal-chip:hover{filter:brightness(.96)}
+.cal-chip.ok,.cal-est.ok{background:#e2f1e8;color:#27694a;border-color:var(--good)}
+.cal-chip.curso,.cal-est.curso{background:#e1edf5;color:#285c7c;border-color:var(--mant)}
+.cal-chip.prog,.cal-est.prog{background:var(--s2);color:var(--txt);border-color:var(--txt)}
+.cal-chip.est,.cal-est.est{background:var(--white);color:var(--muted);border:1px dashed var(--dim);border-left:3px solid var(--dim)}
+.cal-chip.venc,.cal-est.venc{background:#f8e4e7;color:#8f2c3c;border-color:var(--danger)}
+.cal-chip.corr,.cal-est.corr{background:#f6ead9;color:#7c5524;border-color:var(--obras)}
+.cal-chip.mayor{font-weight:700;border-left-color:var(--warn);border-left-width:5px}
+.cal-chip.est.mayor{color:var(--txt);background:#fbf3df}
+.cal-est{display:inline-block;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:600;border:1px solid;border-left-width:3px}
+.cal-punto{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:50%;font-size:8px;font-weight:700;margin:0 1px;cursor:pointer;border:1.5px solid}
+.cal-punto.ok{background:var(--good);border-color:var(--good);color:#fff}
+.cal-punto.curso{background:var(--mant);border-color:var(--mant);color:#fff}
+.cal-punto.prog{background:var(--txt);border-color:var(--txt);color:#fff}
+.cal-punto.est{background:var(--white);border-color:var(--dim);border-style:dashed;color:var(--muted)}
+.cal-punto.venc{background:var(--danger);border-color:var(--danger);color:#fff}
+.cal-punto.corr{background:var(--obras);border-color:var(--obras);color:#fff}
+.cal-punto.mayor{width:18px;height:18px;border-color:var(--warn);box-shadow:0 0 0 2px #f3e3bd}
+.cal-leyenda{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:14px;font-size:11px;color:var(--muted);align-items:center}
+.cal-leyenda span{display:inline-flex;align-items:center;gap:5px}
+.cal-leyenda i.cal-punto{cursor:default}
+.cal-leyenda em{flex-basis:100%;font-size:11px}
+.cal-aviso{font-size:12px;background:var(--s2);border-radius:8px;padding:8px 12px;margin-bottom:12px;color:var(--muted)}
+.cal-aviso.mal{background:#f8e4e7;color:#8f2c3c}
+.cal-aviso .cal-chip{display:inline-flex;width:auto}
+.cal-vacio{text-align:center;color:var(--muted);padding:24px;font-size:13px}
+.cal-dow{display:grid;grid-template-columns:repeat(7,1fr);font-size:10px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:center;padding-bottom:6px}
+.cal-grilla{display:grid;grid-template-columns:repeat(7,1fr);border-top:1px solid var(--b1);border-left:1px solid var(--b1)}
+.cal-dia{min-height:96px;border-right:1px solid var(--b1);border-bottom:1px solid var(--b1);padding:5px;min-width:0}
+.cal-dia .n{font-family:var(--mono);font-size:11px;color:var(--muted);margin-bottom:4px}
+.cal-dia.finde{background:#faf9f7}.cal-dia.fuera{background:var(--s2)}
+.cal-dia.hoy{background:#fbf6e9}.cal-dia.hoy .n{color:var(--txt);font-weight:700}
+.cal-agenda .num,.cal-agenda th.num{text-align:right}
+.cal-agenda .f{font-family:var(--mono);white-space:nowrap}
+.cal-fila{cursor:pointer}.cal-fila:hover td{background:var(--s2)}
+.cal-sep td{background:var(--s2);font-size:10px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding:6px 10px}
+.cal-det-cab{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.cal-det td{vertical-align:top}
+.cal-tareas{margin:0;padding-left:16px;font-size:12px}
+.cal-tareas li{margin-bottom:4px}
+.cal-tareas em{color:var(--muted);font-size:11px;font-style:normal;white-space:nowrap}
+.cal-tareas em::before{content:"· "}
+.cal-nota{font-size:12px;color:var(--muted);margin:0 0 10px}
+@media(max-width:900px){.cal-kpis{grid-template-columns:repeat(2,1fr)}.cal-dia{min-height:70px}.cal-chip i{display:none}}
 </style>
 </head>
 <body>
@@ -1207,19 +1288,32 @@ tr:hover td{background:var(--bg)}
 
 <!-- CALENDARIO DE MANTENIMIENTO (solo lectura, calculado desde los planes asignados) -->
 <div class="page" id="page-calendario-mtto">
-  <div class="ph"><div><h1>Calendario de <span>Mantenimiento</span></h1><p>Carga de tareas preventivas por mes, calculada desde los planes asignados — no incluye tareas que disparan solo por horómetro sin lecturas cargadas todavía.</p></div></div>
-  <div class="card">
-    <div class="card-ttl">Próximos 12 meses</div>
-    <div class="card-sub">cantidad de tareas programadas por mes — hacé clic en un mes para ver el detalle</div>
-    <div id="cal-mtto-anio" style="display:flex;gap:8px;overflow-x:auto;padding:12px 0 4px"></div>
+  <div class="ph"><div><h1>Calendario de <span>Mantenimiento</span></h1><p>Plan anual de preventivos, proyectado desde los planes asignados a cada equipo, con las órdenes de trabajo reales encima.</p></div></div>
+  <div class="card cal-barra">
+    <div class="grupo">
+      <button class="btn ghost" onclick="calMover(-1)" aria-label="Período anterior">◀</button>
+      <div class="cal-periodo" id="cal-periodo"></div>
+      <button class="btn ghost" onclick="calMover(1)" aria-label="Período siguiente">▶</button>
+      <button class="btn ghost" onclick="calIrHoy()">Hoy</button>
+    </div>
+    <div class="grupo">
+      <div class="cal-seg" role="group" aria-label="Vista">
+        <button id="cal-v-anio" onclick="calSet('vista','anio')">Año</button>
+        <button id="cal-v-mes" onclick="calSet('vista','mes')">Mes</button>
+        <button id="cal-v-agenda" onclick="calSet('vista','agenda')">Agenda</button>
+      </div>
+    </div>
+    <div class="grupo">
+      <select id="cal-f-cliente" aria-label="Cliente" onchange="calSet('cliente',this.value)"></select>
+      <select id="cal-f-categoria" aria-label="Categoría" onchange="calSet('categoria',this.value)"></select>
+      <label class="capa"><input type="checkbox" checked onchange="calSet('capaPlan',this.checked)"> Programado</label>
+      <label class="capa"><input type="checkbox" checked onchange="calSet('capaOT',this.checked)"> Órdenes de trabajo</label>
+      <button class="btn" onclick="calImprimirPlanAnual()">Imprimir plan anual</button>
+    </div>
   </div>
-  <div class="card" style="margin-top:16px">
-    <div class="card-ttl" id="cal-mtto-detalle-ttl">Detalle</div>
-    <div class="card-sub">tareas del mes seleccionado, por fecha</div>
-    <div class="tbl-wrap"><table><thead><tr>
-      <th>Fecha</th><th>Activo</th><th>Sistema</th><th>Tarea</th>
-    </tr></thead><tbody id="tbl-cal-mtto-detalle"></tbody></table></div>
-  </div>
+  <div class="cal-kpis" id="cal-kpis"></div>
+  <div class="card"><div id="cal-vista"></div></div>
+  <div class="card" id="cal-detalle-card" style="display:none"></div>
 </div>
 
 <!-- SOLICITUDES DE CLIENTES (via ficha publica del QR) -->
@@ -3003,9 +3097,8 @@ async function cargarModulosGestion(clientes, proyectos, proyectoInfo, clienteNo
   }
 
   // Calendario de mantenimiento — vistas de solo lectura (20260914000008)
-  const { data: calMensual } = await sb.from('calendario_mantenimiento_mensual').select('*').order('mes');
-  const { data: calDetalle } = await sb.from('calendario_mantenimiento_detalle').select('*').order('fecha');
-  renderCalendarioMantenimiento(calMensual || [], calDetalle || []);
+  await cargarCalendarioMantenimiento();
+
 
   // Compras (cheques, con detalle completo)
   marcarOrdenCheques();
@@ -3232,43 +3325,339 @@ function poblarSelectsActivos(activos) {
   });
 }
 
-function renderCalendarioMantenimiento(mensual, detalle) {
-  window.CAL_MTTO_DETALLE = detalle;
-  const porMes = {};
-  (mensual||[]).forEach(m => {
-    const key = m.mes.slice(0,7);
-    porMes[key] = (porMes[key]||0) + Number(m.tareas_programadas);
-  });
-  const hoy = new Date();
-  const tintes = ['var(--s2)','#fef3dd','#fde3b0','var(--warn)'];
-  const meses = [];
-  for (let i = 0; i < 12; i++) {
-    const d = new Date(hoy.getFullYear(), hoy.getMonth() + i, 1);
-    const key = d.toISOString().slice(0,7);
-    meses.push({ key, label: d.toLocaleDateString('es-AR', { month:'short', year:'2-digit' }), cantidad: porMes[key] || 0 });
+// ============================================================
+// CALENDARIO DE MANTENIMIENTO (plan anual)
+// Proyecta a 12 meses las tareas de los planes asignados y les superpone
+// las órdenes de trabajo reales. Agrupa por visita (cliente + fecha),
+// porque en campo una visita resuelve muchas tareas de muchos equipos.
+// Solo lectura: no escribe en la base.
+// ============================================================
+window.CAL = window.CAL || { anio: new Date().getFullYear(), mes: new Date().getMonth(), vista: 'anio', cliente: '', categoria: '', capaPlan: true, capaOT: true, abiertos: {}, datos: null, visitas: [] };
+const CAL_MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const CAL_MESES_C = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+const CAL_ESTADOS = {
+  ejecutada:  { txt: 'Ejecutada',          cls: 'ok'   },
+  en_curso:   { txt: 'Con orden abierta',  cls: 'curso'},
+  vencida:    { txt: 'Vencida',            cls: 'venc' },
+  programada: { txt: 'Programada',         cls: 'prog' },
+  estimada:   { txt: 'Estimada',           cls: 'est'  },
+  correctivo: { txt: 'Correctivo',         cls: 'corr' }
+};
+
+function calEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+function calHoy() { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
+function calFechaLarga(iso) { const [y, m, d] = iso.split('-').map(Number); return `${d} de ${CAL_MESES[m - 1].toLowerCase()} de ${y}`; }
+function calFechaCorta(iso) { const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; }
+function calFrecuencia(dias) {
+  if (!dias) return '—';
+  return ({ 7:'Semanal', 15:'Quincenal', 30:'Mensual', 60:'Bimestral', 90:'Trimestral', 120:'Cuatrimestral', 180:'Semestral', 365:'Anual', 360:'Anual' })[dias] || `Cada ${dias} días`;
+}
+// Suma k períodos a una fecha. Las frecuencias en múltiplos de 30 días se
+// proyectan por mes calendario (el día 10 sigue cayendo el 10), que es como
+// se agenda la visita en la práctica; el resto, por días corridos.
+function calSumar(iso, frecuenciaDias, k) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const meses = (frecuenciaDias === 365 || frecuenciaDias === 360) ? 12 : (frecuenciaDias % 30 === 0 ? frecuenciaDias / 30 : 0);
+  if (meses) {
+    const t = new Date(Date.UTC(y, m - 1 + meses * k, 1));
+    const ultimo = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
+    t.setUTCDate(Math.min(d, ultimo));
+    return t.toISOString().slice(0, 10);
   }
-  const max = Math.max(1, ...meses.map(m => m.cantidad));
-  document.getElementById('cal-mtto-anio').innerHTML = meses.map(m => {
-    const intensidad = m.cantidad === 0 ? 0 : Math.min(3, Math.ceil((m.cantidad / max) * 3));
-    return `<button class="btn ghost" style="flex:0 0 auto;min-width:70px;text-align:center;background:${tintes[intensidad]}${intensidad===3?';color:#fff':''}" onclick="mostrarDetalleMesMtto('${m.key}')">
-      <div style="font-size:10px;text-transform:uppercase;letter-spacing:.04em;opacity:.75">${m.label}</div>
-      <div style="font-size:20px;font-weight:700;font-family:var(--serif)">${m.cantidad}</div>
-    </button>`;
-  }).join('');
-  mostrarDetalleMesMtto(hoy.toISOString().slice(0,7));
+  return new Date(Date.UTC(y, m - 1, d + frecuenciaDias * k)).toISOString().slice(0, 10);
+}
+function calTipoVisita(frecuenciaMax) {
+  if (frecuenciaMax >= 180) return 'Mayor';
+  return 'Menor';
 }
 
-function mostrarDetalleMesMtto(mesKey) {
-  const detalle = (window.CAL_MTTO_DETALLE || []).filter(d => d.fecha && d.fecha.slice(0,7) === mesKey);
-  const [anio, mes] = mesKey.split('-');
-  const label = new Date(Number(anio), Number(mes)-1, 1).toLocaleDateString('es-AR', { month:'long', year:'numeric' });
-  document.getElementById('cal-mtto-detalle-ttl').textContent = `Detalle — ${label}`;
-  document.getElementById('tbl-cal-mtto-detalle').innerHTML = detalle.map(d => `<tr>
-      <td>${d.fecha}</td>
-      <td>${d.activo_codigo ? d.activo_codigo + ' — ' : ''}${d.activo_nombre}</td>
-      <td>${d.sistema||'—'}</td>
-      <td>${d.accion||''} ${d.contenido||''}</td>
-    </tr>`).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:20px">Sin tareas programadas este mes</td></tr>';
+async function calLeerTodo(tabla) {
+  // PostgREST corta en 1000 filas: se pagina para no perder tareas en silencio.
+  const filas = []; const paso = 1000;
+  for (let desde = 0; ; desde += paso) {
+    const { data, error } = await sb.from(tabla).select('*').range(desde, desde + paso - 1);
+    if (error) throw new Error(`${tabla}: ${error.message}`);
+    filas.push(...(data || []));
+    if (!data || data.length < paso) break;
+  }
+  return filas;
+}
+
+async function cargarCalendarioMantenimiento() {
+  try {
+    const [estados, asignaciones, tareas] = await Promise.all([
+      calLeerTodo('activo_plan_tarea_estado'), calLeerTodo('activo_planes_mantenimiento'), calLeerTodo('plan_mantenimiento_tareas')
+    ]);
+    window.CAL.datos = { estados, asignaciones, tareas };
+    window.CAL.error = null;
+  } catch (e) {
+    window.CAL.datos = { estados: [], asignaciones: [], tareas: [] };
+    window.CAL.error = e.message;
+  }
+  calPoblarFiltros();
+  calRender();
+}
+
+// Arma las visitas del año elegido. Devuelve también contadores para los KPI.
+function calConstruir(datos, activos, ots, planes, anio, hoy) {
+  const asig = {}; datos.asignaciones.forEach(a => asig[a.id] = a);
+  const tarea = {}; datos.tareas.forEach(t => tarea[t.id] = t);
+  const desde = `${anio}-01-01`, hasta = `${anio}-12-31`;
+  const eventos = []; let soloHorometro = 0;
+
+  datos.estados.forEach(e => {
+    const a = asig[e.asignacion_id], t = tarea[e.tarea_id];
+    if (!a || !t || a.vigente === false) return;
+    const activo = activos[a.activo_id]; if (!activo) return;
+    if (!e.proxima_ejecucion_fecha || !t.frecuencia_dias) { if (t.frecuencia_horas) soloHorometro++; return; }
+    for (let k = 0; k < 400; k++) {
+      const fecha = calSumar(e.proxima_ejecucion_fecha, t.frecuencia_dias, k);
+      if (fecha > hasta) break;
+      if (k === 0 && e.ot_generada_id) continue;          // ya tiene orden: se muestra la orden
+      if (fecha < desde && !(k === 0 && fecha < hoy)) continue;
+      const estado = k === 0 ? (fecha < hoy ? 'vencida' : 'programada') : 'estimada';
+      if (fecha < desde && estado !== 'vencida') continue;
+      eventos.push({ origen: 'plan', fecha, estado, activo, plan: planes[a.plan_id], tarea: t });
+    }
+  });
+
+  Object.values(ots || {}).forEach(o => {
+    if (o.estado === 'CANCELADA') return;
+    const activo = activos[o.activo_id]; if (!activo) return;
+    const cerrada = o.estado === 'CERRADA';
+    const fecha = cerrada ? (o.fecha_cierre || o.fecha_apertura) : (o.fecha_vencimiento || o.fecha_apertura);
+    if (!fecha) return;
+    const preventivo = o.tipo === 'preventivo';
+    const estado = !preventivo ? 'correctivo' : (cerrada ? 'ejecutada' : (fecha < hoy ? 'vencida' : 'en_curso'));
+    if (fecha < desde && !(estado === 'vencida')) return;
+    if (fecha > hasta) return;
+    eventos.push({ origen: 'ot', fecha, estado, activo, ot: o, cerrada });
+  });
+
+  // Agrupar en visitas: mismo cliente, misma fecha, mismo estado.
+  const mapa = {};
+  eventos.forEach(ev => {
+    const cli = ev.activo.cliente_id || 'SIN-CLIENTE';
+    const clave = `${cli}|${ev.fecha}|${ev.origen === 'plan' ? 'plan' : ev.estado}`;
+    const v = mapa[clave] || (mapa[clave] = { clave, clienteId: cli, fecha: ev.fecha, estado: ev.estado, eventos: [], activos: {}, frecuenciaMax: 0, origen: ev.origen });
+    v.eventos.push(ev); v.activos[ev.activo.id] = ev.activo;
+    if (ev.tarea && ev.tarea.frecuencia_dias > v.frecuenciaMax) v.frecuenciaMax = ev.tarea.frecuencia_dias;
+  });
+  // Una visita programada es una sola aunque junte tareas de distinta frecuencia:
+  // vencida si ya pasó, 'programada' la próxima de cada cliente y 'estimada' el resto.
+  const proxima = {};
+  Object.values(mapa).forEach(v => { if (v.origen === 'plan' && v.fecha >= hoy && (!proxima[v.clienteId] || v.fecha < proxima[v.clienteId])) proxima[v.clienteId] = v.fecha; });
+  const visitas = Object.values(mapa).map(v => {
+    if (v.origen === 'plan') v.estado = v.fecha < hoy ? 'vencida' : (v.fecha === proxima[v.clienteId] ? 'programada' : 'estimada');
+    v.equipos = Object.keys(v.activos).length;
+    v.tareas = v.eventos.length;
+    v.tipo = v.origen === 'plan' ? calTipoVisita(v.frecuenciaMax) : (v.estado === 'correctivo' ? 'Correctivo' : 'Preventivo');
+    return v;
+  }).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.clienteId.localeCompare(b.clienteId));
+  return { visitas, soloHorometro };
+}
+
+function calFiltradas() {
+  const C = window.CAL;
+  return (C.visitas || []).filter(v => {
+    if (C.cliente && v.clienteId !== C.cliente) return false;
+    if (!C.capaPlan && v.origen === 'plan') return false;
+    if (!C.capaOT && v.origen === 'ot') return false;
+    if (C.categoria && !Object.values(v.activos).some(a => (a.categoria || '') === C.categoria)) return false;
+    return true;
+  });
+}
+
+function calNombreCliente(id) {
+  const c = window.CLIENTES_CACHE && window.CLIENTES_CACHE[id];
+  return c ? c.nombre : (id === 'SIN-CLIENTE' ? 'Sin cliente' : id);
+}
+
+function calPoblarFiltros() {
+  const C = window.CAL, activos = window.ACTIVOS_CACHE || {};
+  const conPlan = {}; const cats = {};
+  ((C.datos && C.datos.asignaciones) || []).forEach(a => { const ac = activos[a.activo_id]; if (ac) { conPlan[ac.cliente_id || 'SIN-CLIENTE'] = 1; if (ac.categoria) cats[ac.categoria] = 1; } });
+  Object.values(window.OT_CACHE || {}).forEach(o => { const ac = activos[o.activo_id]; if (ac) { conPlan[ac.cliente_id || 'SIN-CLIENTE'] = 1; if (ac.categoria) cats[ac.categoria] = 1; } });
+  const selC = document.getElementById('cal-f-cliente'), selK = document.getElementById('cal-f-categoria');
+  if (!selC || !selK) return;
+  selC.innerHTML = '<option value="">Todos los clientes</option>' + Object.keys(conPlan).sort((a, b) => calNombreCliente(a).localeCompare(calNombreCliente(b))).map(id => `<option value="${calEsc(id)}"${id === C.cliente ? ' selected' : ''}>${calEsc(calNombreCliente(id))}</option>`).join('');
+  selK.innerHTML = '<option value="">Todas las categorías</option>' + Object.keys(cats).sort().map(k => `<option${k === C.categoria ? ' selected' : ''}>${calEsc(k)}</option>`).join('');
+}
+
+function calSet(campo, valor) {
+  const C = window.CAL; C[campo] = valor; C.seleccion = null;
+  calRender();
+}
+function calMover(delta) {
+  const C = window.CAL;
+  if (C.vista === 'mes') { let m = C.mes + delta, a = C.anio; if (m < 0) { m = 11; a--; } if (m > 11) { m = 0; a++; } C.mes = m; C.anio = a; }
+  else C.anio += delta;
+  C.seleccion = null; calRender();
+}
+function calIrHoy() { const d = new Date(); window.CAL.anio = d.getFullYear(); window.CAL.mes = d.getMonth(); window.CAL.seleccion = null; calRender(); }
+
+function calChip(v, opciones) {
+  const e = CAL_ESTADOS[v.estado]; const dia = Number(v.fecha.slice(8, 10));
+  const mayor = v.tipo === 'Mayor' ? ' mayor' : '';
+  const texto = (opciones && opciones.conCliente) ? `${calEsc(calNombreCliente(v.clienteId))} · ${v.tipo}` : v.tipo;
+  return `<button class="cal-chip ${e.cls}${mayor}" title="${calEsc(calNombreCliente(v.clienteId))} — ${calFechaCorta(v.fecha)} — ${e.txt}: ${v.equipos} equipo(s), ${v.tareas} ${v.origen === 'ot' ? 'orden(es)' : 'tarea(s)'}" onclick="calVerVisita('${calEsc(v.clave)}')">${opciones && opciones.sinDia ? '' : `<b>${dia}</b>`}<span>${texto}</span><i>${v.equipos} eq.</i></button>`;
+}
+
+function calRender() {
+  const C = window.CAL; const cont = document.getElementById('cal-vista'); if (!cont || !C.datos) return;
+  const hoy = calHoy();
+  const r = calConstruir(C.datos, window.ACTIVOS_CACHE || {}, window.OT_CACHE || {}, window.PLANES_MAESTROS_CACHE || {}, C.anio, hoy);
+  C.visitas = r.visitas; C.soloHorometro = r.soloHorometro;
+  const vs = calFiltradas();
+
+  document.getElementById('cal-periodo').textContent = C.vista === 'mes' ? `${CAL_MESES[C.mes]} ${C.anio}` : String(C.anio);
+  ['anio', 'mes', 'agenda'].forEach(v => { const b = document.getElementById('cal-v-' + v); if (b) b.classList.toggle('on', C.vista === v); });
+
+  // Indicadores del año elegido
+  const plan = vs.filter(v => v.origen === 'plan'), prevOT = vs.filter(v => v.origen === 'ot' && v.estado !== 'correctivo');
+  const programadas = plan.filter(v => v.estado !== 'vencida').length;
+  const mayores = plan.filter(v => v.tipo === 'Mayor' && v.estado !== 'vencida').length;
+  const tareasVencidas = vs.filter(v => v.estado === 'vencida').reduce((s, v) => s + v.tareas, 0);
+  const otsEjec = prevOT.filter(v => v.estado === 'ejecutada').reduce((s, v) => s + v.tareas, 0);
+  const otsDebidas = prevOT.filter(v => v.estado === 'ejecutada' || v.estado === 'vencida').reduce((s, v) => s + v.tareas, 0) + plan.filter(v => v.estado === 'vencida').reduce((s, v) => s + v.tareas, 0);
+  const cumplimiento = otsDebidas ? Math.round(otsEjec / otsDebidas * 100) : null;
+  const equipos = {}; plan.forEach(v => Object.keys(v.activos).forEach(id => equipos[id] = 1));
+  const kpi = (valor, etiqueta, cls, nota) => `<div class="cal-kpi ${cls || ''}"><div class="v">${valor}</div><div class="l">${etiqueta}</div>${nota ? `<div class="n">${nota}</div>` : ''}</div>`;
+  document.getElementById('cal-kpis').innerHTML =
+    kpi(programadas, 'Visitas por hacer', '', `${mayores} mayor(es) · ${programadas - mayores} menor(es)`) +
+    kpi(Object.keys(equipos).length, 'Equipos con plan', '', 'con tareas en el año') +
+    kpi(tareasVencidas, 'Tareas vencidas', tareasVencidas ? 'mal' : 'bien', tareasVencidas ? 'sin ejecutar a la fecha' : 'nada atrasado') +
+    kpi(cumplimiento == null ? '—' : cumplimiento + ' %', 'Cumplimiento del preventivo', cumplimiento == null ? '' : (cumplimiento >= 90 ? 'bien' : cumplimiento >= 80 ? 'regular' : 'mal'), cumplimiento == null ? 'sin vencimientos todavía' : `${otsEjec} de ${otsDebidas} ejecutadas · meta 90 %`);
+
+  let aviso = '';
+  if (C.error) aviso += `<div class="cal-aviso mal">No se pudieron leer los planes asignados: ${calEsc(C.error)}</div>`;
+  if (C.soloHorometro) aviso += `<div class="cal-aviso">${C.soloHorometro} tarea(s) se disparan solo por horómetro y no tienen fecha: no aparecen en el calendario.</div>`;
+
+  let html = '';
+  if (C.vista === 'anio') html = calVistaAnio(vs, hoy);
+  else if (C.vista === 'mes') html = calVistaMes(vs, hoy);
+  else html = calVistaAgenda(vs, hoy);
+  cont.innerHTML = aviso + html;
+  calRenderDetalle();
+}
+
+// AÑO: una fila por cliente, una columna por mes. Es el "plan anual" clásico.
+function calVistaAnio(vs, hoy) {
+  const C = window.CAL; const mesHoy = hoy.slice(0, 7);
+  const delAnio = vs.filter(v => v.fecha.slice(0, 4) === String(C.anio));
+  const atrasadas = vs.filter(v => v.fecha.slice(0, 4) < String(C.anio));
+  const clientes = {}; vs.forEach(v => clientes[v.clienteId] = 1);
+  const ids = Object.keys(clientes).sort((a, b) => calNombreCliente(a).localeCompare(calNombreCliente(b)));
+  if (!ids.length) return '<p class="cal-vacio">No hay mantenimientos programados ni órdenes para este año con los filtros elegidos.</p>';
+  const cab = CAL_MESES_C.map((m, i) => `<th class="${`${C.anio}-${String(i + 1).padStart(2, '0')}` === mesHoy ? 'hoy' : ''}"><button class="cal-lnk" onclick="window.CAL.mes=${i};calSet('vista','mes')" title="Ver ${CAL_MESES[i]}">${m}</button></th>`).join('');
+  const filas = ids.map(id => {
+    const propias = delAnio.filter(v => v.clienteId === id);
+    const celdas = CAL_MESES_C.map((m, i) => {
+      const clave = `${C.anio}-${String(i + 1).padStart(2, '0')}`;
+      const delMes = propias.filter(v => v.fecha.slice(0, 7) === clave);
+      return `<td class="${clave === mesHoy ? 'hoy' : ''}">${delMes.map(v => calChip(v)).join('')}</td>`;
+    }).join('');
+    const eq = {}; vs.filter(v => v.clienteId === id).forEach(v => Object.keys(v.activos).forEach(a => eq[a] = 1));
+    const abierto = !!C.abiertos[id];
+    let sub = '';
+    if (abierto) {
+      const porActivo = {};
+      propias.forEach(v => v.eventos.forEach(ev => { (porActivo[ev.activo.id] = porActivo[ev.activo.id] || { activo: ev.activo, meses: {} }); const mi = Number(ev.fecha.slice(5, 7)) - 1; const cel = (porActivo[ev.activo.id].meses[mi] = porActivo[ev.activo.id].meses[mi] || {}); const k = v.estado + '|' + (v.tipo === 'Mayor' ? 'M' : ''); cel[k] = v; }));
+      sub = Object.values(porActivo).sort((a, b) => (a.activo.codigo || '').localeCompare(b.activo.codigo || '')).map(p => `<tr class="cal-sub"><th><span class="cal-cod">${calEsc(p.activo.codigo || '')}</span>${calEsc(p.activo.nombre || '')}<small>${calEsc(p.activo.ubicacion || '')}</small></th>${CAL_MESES_C.map((m, i) => `<td>${Object.values(p.meses[i] || {}).map(v => `<button class="cal-punto ${CAL_ESTADOS[v.estado].cls}${v.tipo === 'Mayor' ? ' mayor' : ''}" title="${calFechaCorta(v.fecha)} — ${v.tipo} — ${CAL_ESTADOS[v.estado].txt}" onclick="calVerVisita('${calEsc(v.clave)}')">${v.tipo === 'Mayor' ? 'M' : v.tipo === 'Correctivo' ? 'C' : ''}</button>`).join('')}</td>`).join('')}</tr>`).join('');
+    }
+    return `<tr class="cal-cli"><th><button class="cal-lnk" onclick="window.CAL.abiertos['${calEsc(id)}']=!window.CAL.abiertos['${calEsc(id)}'];calRender()">${abierto ? '▾' : '▸'} ${calEsc(calNombreCliente(id))}</button><small>${Object.keys(eq).length} equipo(s)</small></th>${celdas}</tr>${sub}`;
+  }).join('');
+  const totales = CAL_MESES_C.map((m, i) => { const clave = `${C.anio}-${String(i + 1).padStart(2, '0')}`; const n = delAnio.filter(v => v.fecha.slice(0, 7) === clave && v.origen === 'plan').reduce((s, v) => s + v.tareas, 0); return `<td>${n || ''}</td>`; }).join('');
+  const atras = atrasadas.length ? `<div class="cal-aviso mal">Vienen atrasadas de años anteriores: ${atrasadas.map(v => calChip(v, { conCliente: true })).join(' ')}</div>` : '';
+  return `${atras}<div class="cal-scroll"><table class="cal-anio"><thead><tr><th>Cliente</th>${cab}</tr></thead><tbody>${filas}</tbody><tfoot><tr><th>Tareas programadas</th>${totales}</tr></tfoot></table></div>${calLeyenda()}`;
+}
+
+function calLeyenda() {
+  const it = (cls, txt) => `<span><i class="cal-punto ${cls}"></i>${txt}</span>`;
+  return `<div class="cal-leyenda">${it('ok', 'Ejecutada')}${it('curso', 'Con orden abierta')}${it('prog', 'Programada (próxima)')}${it('est', 'Estimada')}${it('prog mayor', 'Visita mayor')}${it('venc', 'Vencida')}${it('corr', 'Correctivo')}<em>Las fechas estimadas se recalculan cada vez que se cierra una orden.</em></div>`;
+}
+
+// MES: grilla de lunes a domingo.
+function calVistaMes(vs, hoy) {
+  const C = window.CAL; const primero = new Date(Date.UTC(C.anio, C.mes, 1));
+  const corr = (primero.getUTCDay() + 6) % 7; const dias = new Date(Date.UTC(C.anio, C.mes + 1, 0)).getUTCDate();
+  const clave = `${C.anio}-${String(C.mes + 1).padStart(2, '0')}`;
+  let celdas = '';
+  for (let i = 0; i < corr; i++) celdas += '<div class="cal-dia fuera"></div>';
+  for (let d = 1; d <= dias; d++) {
+    const f = `${clave}-${String(d).padStart(2, '0')}`; const del = vs.filter(v => v.fecha === f);
+    const dow = (corr + d - 1) % 7;
+    celdas += `<div class="cal-dia${f === hoy ? ' hoy' : ''}${dow >= 5 ? ' finde' : ''}"><div class="n">${d}</div>${del.map(v => calChip(v, { conCliente: !C.cliente, sinDia: true })).join('')}</div>`;
+  }
+  const vacio = vs.some(v => v.fecha.slice(0, 7) === clave) ? '' : '<p class="cal-vacio">Sin mantenimientos este mes.</p>';
+  return `<div class="cal-mes"><div class="cal-dow">${['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].map(x => `<div>${x}</div>`).join('')}</div><div class="cal-grilla">${celdas}</div></div>${vacio}${calLeyenda()}`;
+}
+
+// AGENDA: lista cronológica de visitas.
+function calVistaAgenda(vs, hoy) {
+  if (!vs.length) return '<p class="cal-vacio">No hay mantenimientos para este año con los filtros elegidos.</p>';
+  let mesAnterior = ''; let filas = '';
+  vs.forEach(v => {
+    const m = v.fecha.slice(0, 7);
+    if (m !== mesAnterior) { mesAnterior = m; filas += `<tr class="cal-sep"><td colspan="6">${CAL_MESES[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}</td></tr>`; }
+    const e = CAL_ESTADOS[v.estado];
+    filas += `<tr onclick="calVerVisita('${calEsc(v.clave)}')" class="cal-fila"><td class="f">${calFechaCorta(v.fecha)}</td><td>${calEsc(calNombreCliente(v.clienteId))}</td><td>${v.tipo}</td><td><span class="cal-est ${e.cls}">${e.txt}</span></td><td class="num">${v.equipos}</td><td class="num">${v.tareas}</td></tr>`;
+  });
+  return `<div class="tbl-wrap"><table class="cal-agenda"><thead><tr><th>Fecha</th><th>Cliente</th><th>Visita</th><th>Estado</th><th class="num">Equipos</th><th class="num">Tareas / órdenes</th></tr></thead><tbody>${filas}</tbody></table></div>`;
+}
+
+function calVerVisita(clave) { window.CAL.seleccion = clave; calRenderDetalle(); const c = document.getElementById('cal-detalle-card'); if (c && c.scrollIntoView) c.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+
+function calRenderDetalle() {
+  const C = window.CAL; const card = document.getElementById('cal-detalle-card'); if (!card) return;
+  const v = (C.visitas || []).find(x => x.clave === C.seleccion);
+  if (!v) { card.style.display = 'none'; return; }
+  card.style.display = 'block';
+  const e = CAL_ESTADOS[v.estado];
+  const porActivo = {};
+  v.eventos.forEach(ev => (porActivo[ev.activo.id] = porActivo[ev.activo.id] || { activo: ev.activo, eventos: [] }).eventos.push(ev));
+  const grupos = Object.values(porActivo).sort((a, b) => (a.activo.codigo || '').localeCompare(b.activo.codigo || ''));
+  const filas = grupos.map(g => {
+    const detalle = g.eventos.map(ev => ev.origen === 'ot'
+      ? `<li><span class="cal-cod">${calEsc(ev.ot.id)}</span> ${calEsc(ev.ot.descripcion || '')} <em>${calEsc(ev.ot.estado)}${ev.ot.tecnico_asignado ? ' · ' + calEsc(ev.ot.tecnico_asignado) : ''}</em></li>`
+      : `<li><b>${calEsc(ev.tarea.sistema || '')}</b> ${calEsc([ev.tarea.accion, ev.tarea.contenido].filter(Boolean).join(' — '))} <em>${calFrecuencia(ev.tarea.frecuencia_dias)}${ev.tarea.requiere_especialista ? ' · requiere especialista' : ''}</em></li>`).join('');
+    return `<tr><td><span class="cal-cod">${calEsc(g.activo.codigo || '')}</span><div>${calEsc(g.activo.nombre || '')}</div><small>${calEsc([g.activo.marca, g.activo.ubicacion].filter(Boolean).join(' · '))}</small><div><button class="cal-lnk" onclick="verFichaActivo('${calEsc(g.activo.id)}')">Ver ficha</button></div></td><td><ul class="cal-tareas">${detalle}</ul></td></tr>`;
+  }).join('');
+  card.innerHTML = `<div class="cal-det-cab"><div><div class="card-ttl">${calEsc(calNombreCliente(v.clienteId))} — ${calFechaLarga(v.fecha)}</div><div class="card-sub">Visita ${v.tipo.toLowerCase()} · ${v.equipos} equipo(s) · ${v.tareas} ${v.origen === 'ot' ? 'orden(es) de trabajo' : 'tarea(s)'}</div></div><div><span class="cal-est ${e.cls}">${e.txt}</span> <button class="btn ghost" onclick="calSet('seleccion',null)">Cerrar</button></div></div>
+    ${v.estado === 'estimada' ? '<p class="cal-nota">Fecha estimada: la orden de trabajo se genera sola cuando llega el vencimiento.</p>' : ''}
+    <div class="tbl-wrap"><table class="cal-det"><thead><tr><th style="width:30%">Equipo</th><th>${v.origen === 'ot' ? 'Órdenes de trabajo' : 'Tareas a realizar'}</th></tr></thead><tbody>${filas}</tbody></table></div>`;
+}
+
+// Hoja imprimible: plan anual por equipo, para entregar al cliente.
+function calImprimirPlanAnual() {
+  const C = window.CAL; const vs = calFiltradas().filter(v => v.fecha.slice(0, 4) === String(C.anio) && v.estado !== 'correctivo');
+  if (!vs.length) { alert('No hay mantenimientos para imprimir con los filtros elegidos.'); return; }
+  const clientes = {}; vs.forEach(v => clientes[v.clienteId] = 1);
+  const logo = (typeof PRES_LOGO_GS !== 'undefined') ? PRES_LOGO_GS : '';
+  const secciones = Object.keys(clientes).sort((a, b) => calNombreCliente(a).localeCompare(calNombreCliente(b))).map(id => {
+    const propias = vs.filter(v => v.clienteId === id); const porActivo = {};
+    propias.forEach(v => v.eventos.forEach(ev => { const p = (porActivo[ev.activo.id] = porActivo[ev.activo.id] || { activo: ev.activo, meses: {} }); const mi = Number(ev.fecha.slice(5, 7)) - 1; const marca = v.estado === 'ejecutada' ? '✓' : (v.tipo === 'Mayor' ? 'M' : '•'); const peso = { '✓': 3, 'M': 2, '•': 1 }; if (!p.meses[mi] || peso[marca] > peso[p.meses[mi]]) p.meses[mi] = marca; }));
+    const fechas = CAL_MESES_C.map((m, i) => { const del = propias.filter(v => Number(v.fecha.slice(5, 7)) - 1 === i).map(v => Number(v.fecha.slice(8, 10))); return `<td>${[...new Set(del)].sort((a, b) => a - b).join(', ')}</td>`; }).join('');
+    const filas = Object.values(porActivo).sort((a, b) => (a.activo.codigo || '').localeCompare(b.activo.codigo || '')).map(p => `<tr><td class="c">${calEsc(p.activo.codigo || '')}</td><td>${calEsc(p.activo.nombre || '')}<small>${calEsc([p.activo.marca, p.activo.ubicacion].filter(Boolean).join(' · '))}</small></td>${CAL_MESES_C.map((m, i) => `<td class="m ${p.meses[i] === 'M' ? 'may' : p.meses[i] === '✓' ? 'ok' : ''}">${p.meses[i] || ''}</td>`).join('')}</tr>`).join('');
+    const nMay = propias.filter(v => v.tipo === 'Mayor').length; const fechasUnicas = new Set(propias.map(v => v.fecha)).size;
+    return `<section><h2>${calEsc(calNombreCliente(id))}</h2><p class="r">${Object.keys(porActivo).length} equipos · ${fechasUnicas} visitas en el año · ${nMay} visita(s) mayor(es)</p>
+      <table><thead><tr><th>Código</th><th>Equipo</th>${CAL_MESES_C.map(m => `<th>${m}</th>`).join('')}</tr></thead><tbody>${filas}</tbody><tfoot><tr><td colspan="2">Día de visita</td>${fechas}</tr></tfoot></table></section>`;
+  }).join('');
+  const w = window.open('', '_blank'); if (!w) { alert('El navegador bloqueó la ventana de impresión. Permití las ventanas emergentes para este sitio.'); return; }
+  w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Plan anual de mantenimiento ${C.anio}</title><style>
+    @page{size:A4 landscape;margin:12mm}body{font-family:Arial,Helvetica,sans-serif;color:#1a1916;font-size:10px;margin:0}
+    header{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1a1916;padding-bottom:8px;margin-bottom:12px}header img{height:46px}
+    h1{font-size:17px;margin:0}header p{margin:2px 0 0;color:#666}h2{font-size:13px;margin:14px 0 2px}.r{margin:0 0 6px;color:#666}
+    table{width:100%;border-collapse:collapse}th,td{border:1px solid #c9c6bf;padding:4px 5px;text-align:left;vertical-align:middle}
+    thead th{background:#1a1916;color:#fff;font-size:9px;text-align:center}thead th:nth-child(2){text-align:left}
+    td.c{font-family:Consolas,monospace;font-size:9px;white-space:nowrap}td small{display:block;color:#777;font-size:8px}
+    td.m{text-align:center;width:5%;font-weight:bold}td.m.may{background:#f3e3bd}td.m.ok{background:#dcefe3;color:#2c7a4f}
+    tfoot td{background:#f0eeea;font-size:9px;text-align:center}tfoot td:first-child{text-align:left;font-weight:bold}
+    section{break-inside:avoid-page}.ley{margin-top:10px;color:#555}.ley b{display:inline-block;min-width:14px;text-align:center}
+  </style></head><body><header><div><h1>Plan anual de mantenimiento preventivo ${C.anio}</h1><p>Emitido el ${calFechaCorta(calHoy())}${C.categoria ? ' · ' + calEsc(C.categoria) : ''}</p></div>${logo ? `<img src="${logo}" alt="GS Group — Facility Management">` : ''}</header>
+  ${secciones}<p class="ley"><b>•</b> visita de rutina &nbsp; <b>M</b> visita mayor (incluye la rutina) &nbsp; <b>✓</b> ejecutada &nbsp;—&nbsp; Las fechas futuras son estimadas y se ajustan según la fecha real de cada visita.</p>
+  <script>window.onload=function(){window.print()}<\/script></body></html>`);
+  w.document.close();
 }
 
 function poblarSelectTecnicos(tecnicos) {

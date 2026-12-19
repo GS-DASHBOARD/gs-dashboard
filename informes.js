@@ -70,6 +70,19 @@
   // Datos de dominio
   // ═══════════════════════════════════════════════════════════════════════
   const esCorrectiva = (o) => o.tipo === 'correctivo' || o.tipo === 'emergencia';
+  // "Cierre sin ejecutar" reutiliza CANCELADA con motivo escrito: no cuenta como hecha
+  // (no suma al cumplimiento ni cierra una falla) y tampoco como orden abierta.
+  const noEjecutada = (o) => o.estado === 'CANCELADA';
+  // Partes (activos.activo_padre_id): un equipo es lo que no tiene padre. Las órdenes de una
+  // parte cuentan para el equipo del que cuelga.
+  const esEquipo = (a) => !a.activo_padre_id;
+  function raizDe(activos) {
+    const por = {}; activos.forEach((a) => { por[a.id] = a; });
+    const r = {};
+    activos.forEach((a) => { let x = a, n = 0; while (x.activo_padre_id && por[x.activo_padre_id] && n < 10) { x = por[x.activo_padre_id]; n++; } r[a.id] = x.id; });
+    return r;
+  }
+  const rangoTxt = (t) => (t && (t.valor_min != null || t.valor_max != null) ? ' — medir: ' + (t.valor_min != null ? t.valor_min : '…') + ' a ' + (t.valor_max != null ? t.valor_max : '…') + (t.unidad ? ' ' + t.unidad : '') : '');
   const esPreventiva = (o) => o.tipo === 'preventivo';
 
   // Fecha desde la que un equipo cuenta como "en servicio" para GS: la más
@@ -119,12 +132,13 @@
     const desde = p.desde, hasta = p.hasta;
     const corte = minS(hasta, hoy);                       // mes en curso: se mide hasta hoy
     const ids = new Set(p.activos.map((a) => a.id));
+    const raiz = raizDe(p.activos);
     const ots = (p.ots || []).filter((o) => ids.has(o.activo_id));
 
-    // Días-equipo en servicio dentro del período
+    // Días-equipo en servicio dentro del período (solo equipos; las partes cuentan en su equipo)
     let diasEquipo = 0, equipos = 0;
     const diasPorActivo = {};
-    p.activos.forEach((a) => {
+    p.activos.filter(esEquipo).forEach((a) => {
       const alta = altaActivo(a);
       if (!alta || (a.estado && a.estado !== 'ACTIVO')) return;
       const dd = solape(desde, corte, alta, corte);
@@ -133,7 +147,8 @@
 
     const enPeriodo = (s) => s && s >= desde && s <= hasta;
     const preventivas = ots.filter((o) => esPreventiva(o) && enPeriodo(o.fecha_apertura));
-    const fallas = ots.filter((o) => esCorrectiva(o) && enPeriodo(o.fecha_apertura));
+    const fallas = ots.filter((o) => esCorrectiva(o) && !noEjecutada(o) && enPeriodo(o.fecha_apertura));
+    const noEjecutadas = ots.filter((o) => noEjecutada(o) && enPeriodo(o.fecha_cierre || o.fecha_apertura));
 
     // Cumplimiento del plan preventivo: cerradas a más tardar en su vencimiento
     // (o al fin del período si no tienen) sobre las programadas del período.
@@ -152,19 +167,26 @@
     // Disponibilidad estimada: se resta TODO el tiempo con OT correctiva
     // abierta (criterio conservador; GS no mide hoy horas de marcha del equipo).
     let diasParada = 0;
-    ots.filter(esCorrectiva).forEach((o) => {
+    ots.filter((o) => esCorrectiva(o) && !noEjecutada(o)).forEach((o) => {
       const fin = o.estado === 'CERRADA' && o.fecha_cierre ? o.fecha_cierre : corte;
       const dp = solape(desde, corte, o.fecha_apertura, fin);
-      diasParada += Math.min(dp, diasPorActivo[o.activo_id] || 0);
+      diasParada += Math.min(dp, diasPorActivo[raiz[o.activo_id]] || 0);
     });
     const disponibilidad = diasEquipo ? redondear((1 - diasParada / diasEquipo) * 100, 1) : null;
 
     // Backlog: OT abiertas al corte con más de 7 días.
-    const abiertas = ots.filter((o) => o.fecha_apertura <= corte && !(o.estado === 'CERRADA' && o.fecha_cierre && o.fecha_cierre <= corte));
+    const abiertas = ots.filter((o) => o.fecha_apertura <= corte && !noEjecutada(o) && !(o.estado === 'CERRADA' && o.fecha_cierre && o.fecha_cierre <= corte));
     const backlog = abiertas.filter((o) => dias(o.fecha_apertura, corte) > 7).length;
 
     const totalOT = preventivas.length + fallas.length;
     const planificado = totalOT ? redondear(preventivas.length / totalOT * 100, 0) : null;
+
+    // Tiempo de respuesta contra el plazo contractual (columnas respuesta_vence / respondida_en de las
+    // OT correctivas y de las solicitudes de cliente): se cuenta lo que ya venció o ya se respondió.
+    const conPlazo = ots.filter((o) => esCorrectiva(o) && !noEjecutada(o)).concat(p.solicitudes || []).filter((x) => x.respuesta_vence && enPeriodo(String(x.respuesta_vence).slice(0, 10)));
+    const respondibles = conPlazo.filter((x) => x.respondida_en || String(x.respuesta_vence).slice(0, 10) <= corte);
+    const respATiempo = respondibles.filter((x) => x.respondida_en && x.respondida_en <= x.respuesta_vence);
+    const respuestas = { n: respondibles.length, aTiempo: respATiempo.length, pct: respondibles.length ? redondear(respATiempo.length / respondibles.length * 100, 0) : null };
 
     const enc = (p.encuestas || []).filter((e) => enPeriodo(e.fecha));
     const prom = (k) => { const v = enc.map((e) => e[k]).filter((x) => x != null); return v.length ? redondear(v.reduce((a, b) => a + b, 0) / v.length, 1) : null; };
@@ -177,7 +199,7 @@
       reparadas: reparadas.length, mttrHoras,
       diasParada, disponibilidad,
       backlog, abiertas: abiertas.length,
-      planificado,
+      planificado, respuestas, noEjecutadas: noEjecutadas.length,
       encuestas: enc.length, satisfaccion: prom('puntaje_general'),
       satisfaccionDim: { puntualidad: prom('puntaje_puntualidad'), calidad: prom('puntaje_calidad'), comunicacion: prom('puntaje_comunicacion') },
     };
@@ -187,7 +209,7 @@
   function indicadoresMensual(p) {
     const r = rangoMes(p.periodo);
     const hoy = p.hoy || hoyISO();
-    const base = { activos: p.activos, ots: p.ots, encuestas: p.encuestas, hoy };
+    const base = { activos: p.activos, ots: p.ots, encuestas: p.encuestas, solicitudes: p.solicitudes, hoy };
     const actual = calcularIndicadores({ ...base, desde: r.desde, hasta: r.hasta });
     const rp = rangoMes(sumarMeses(p.periodo, -1));
     const anterior = calcularIndicadores({ ...base, desde: rp.desde, hasta: rp.hasta });
@@ -286,6 +308,7 @@
       marca: a.marca || '', modelo: a.modelo || '', serie: a.numero_serie || '', ubicacion: a.ubicacion || '',
       criticidad: a.criticidad || '', estado: a.estado || '', alta: altaActivo(a), ficha: fichaResumen(a),
       limpieza: f.estado_limpieza || '', observaciones: f.otros_datos || '', obs_clase: clasificarObservacion(f.otros_datos),
+      es_parte: !!a.activo_padre_id, padre_id: a.activo_padre_id || null,
     };
   }
 
@@ -293,14 +316,22 @@
     opts = opts || {};
     const hoy = opts.hoy || hoyISO();
     const cats = {}; (fx.categorias || []).forEach((c) => { cats[c.id] = c; });
-    const activos = fx.activos.slice().sort((a, b) => String(a.codigo).localeCompare(String(b.codigo)));
+    const todos = fx.activos.slice().sort((a, b) => String(a.codigo).localeCompare(String(b.codigo)));
+    const equipos = todos.filter(esEquipo);
+    // Catastro: cada equipo seguido de sus partes (a cualquier profundidad).
+    const activos = [];
+    const hijosDe = (id) => todos.filter((x) => x.activo_padre_id === id);
+    const agregar = (a) => { activos.push(a); hijosDe(a.id).forEach(agregar); };
+    equipos.forEach(agregar);
+    todos.forEach((a) => { if (activos.indexOf(a) < 0) activos.push(a); });   // partes huérfanas: no se pierden
     const filas = activos.map((a) => activoFila(a, cats));
+    const filasEq = filas.filter((f) => !f.es_parte);
     // Fecha del relevamiento: la del catastro cargado en la ficha (no el alta en el sistema).
     const altas = activos.map((a) => (a.ficha_tecnica || {}).fecha_catastro).filter(Boolean).sort();
     if (!altas.length) filas.forEach((f) => { if (f.alta) altas.push(f.alta); });
     altas.sort();
     const desdeMes = opts.desdeMes || sumarMeses(proximaVisitaMes(fx, hoy), 0);
-    const plan = proyectarPlanAnual({ activos, asignaciones: fx.asignaciones, tareas: fx.tareas, estados: fx.estados, desdeMes, meses: 12 });
+    const plan = proyectarPlanAnual({ activos: equipos, asignaciones: fx.asignaciones, tareas: fx.tareas, estados: fx.estados, desdeMes, meses: 12 });
     const planIds = []; plan.forEach((p) => p.planes.forEach((id) => { if (planIds.indexOf(id) < 0) planIds.push(id); }));
     const idsAct = new Set(activos.map((a) => a.id));
     const ots = (fx.ots || []).filter((o) => idsAct.has(o.activo_id));
@@ -310,7 +341,7 @@
     const hallazgos = [];
     filas.forEach((f) => {
       const a = porId[f.id];
-      const abiertas = ots.filter((o) => o.activo_id === a.id && esCorrectiva(o) && o.estado !== 'CERRADA');
+      const abiertas = ots.filter((o) => o.activo_id === a.id && esCorrectiva(o) && o.estado !== 'CERRADA' && !noEjecutada(o));
       const visitaMayor = ots.find((o) => o.activo_id === a.id && esPreventiva(o) && o.estado === 'CERRADA' && o.fecha_cierre === f.alta);
       const items = [];
       if (f.obs_clase === 'problema') items.push({ tipo: 'Falla detectada', detalle: f.observaciones, accion: abiertas.length ? 'Reparación programada: ' + abiertas.map((o) => otNumero(o) + ' (abierta ' + fecha(o.fecha_apertura) + ')').join(', ') : 'A definir con el cliente', estado: abiertas.length ? 'En gestión' : 'Pendiente' });
@@ -319,19 +350,19 @@
       items.forEach((it) => hallazgos.push({ codigo: f.codigo, equipo: f.nombre, ubicacion: f.ubicacion, ...it }));
     });
 
-    const cuenta = (k) => { const m = {}; filas.forEach((f) => { const v = f[k] || 'Sin dato'; m[v] = (m[v] || 0) + 1; }); return Object.keys(m).sort().map((n) => ({ nombre: n, cantidad: m[n] })); };
+    const cuenta = (k) => { const m = {}; filasEq.forEach((f) => { const v = f[k] || 'Sin dato'; m[v] = (m[v] || 0) + 1; }); return Object.keys(m).sort().map((n) => ({ nombre: n, cantidad: m[n] })); };
     const tecnicos = filas.filter((f) => f.obs_clase === 'tecnico').map((f) => ({ codigo: f.codigo, equipo: f.nombre, detalle: f.observaciones }));
     return {
       tipo: 'INICIAL',
       cliente: clienteDatos(fx.cliente),
       relevamiento: altas.length ? altas[0] : null,
       emitido: hoy,
-      resumen: { equipos: filas.length, categorias: cuenta('categoria'), criticidad: cuenta('criticidad'), ubicaciones: cuenta('ubicacion'), limpieza: cuenta('limpieza'), sinPlan: plan.filter((p) => p.sinPlan).length, hallazgos: hallazgos.length },
+      resumen: { equipos: filasEq.length, partes: filas.length - filasEq.length, categorias: cuenta('categoria'), criticidad: cuenta('criticidad'), ubicaciones: cuenta('ubicacion'), limpieza: cuenta('limpieza'), sinPlan: plan.filter((p) => p.sinPlan).length, hallazgos: hallazgos.length },
       activos: filas,
       hallazgos, tecnicos,
       desdeMes,
       plan: plan.map((p) => ({ activo_id: p.activo.id, codigo: p.activo.codigo, equipo: p.activo.nombre, ubicacion: p.activo.ubicacion || '', planes: p.planes, celdas: p.celdas, ultima: p.ultima, proxima: p.proxima, sinPlan: p.sinPlan })),
-      tareasPlanes: tareasPorPlan(fx.planes, fx.tareas, planIds).map((x) => ({ plan: { id: x.plan.id, nombre: x.plan.nombre, fuente: x.plan.fuente || '' }, tareas: x.tareas.map((t) => ({ frecuencia: t.frecuencia_dias, sistema: t.sistema, accion: t.accion, contenido: t.contenido, especialista: !!t.requiere_especialista })) })),
+      tareasPlanes: tareasPorPlan(fx.planes, fx.tareas, planIds).map((x) => ({ plan: { id: x.plan.id, nombre: x.plan.nombre, fuente: x.plan.fuente || '' }, tareas: x.tareas.map((t) => ({ frecuencia: t.frecuencia_dias, sistema: t.sistema, accion: t.accion, contenido: t.contenido + rangoTxt(t), especialista: !!t.requiere_especialista })) })),
     };
   }
 
@@ -355,7 +386,7 @@
     const porId = {}; activos.forEach((a) => { porId[a.id] = a; });
     const ots = (fx.ots || []).filter((o) => porId[o.activo_id]).sort((a, b) => String(a.fecha_apertura).localeCompare(String(b.fecha_apertura)) || String(a.id).localeCompare(String(b.id)));
     const encuestas = (fx.encuestas || []);
-    const ind = indicadoresMensual({ periodo, activos, ots, encuestas, hoy });
+    const ind = indicadoresMensual({ periodo, activos, ots, encuestas, solicitudes: fx.solicitudes, hoy });
     const corte = minS(r.hasta, hoy);
     const enPeriodo = (s) => s && s >= r.desde && s <= r.hasta;
 
@@ -364,7 +395,7 @@
     const trabajos = delMes.map((o) => ({
       ot: otNumero(o), ot_id: o.id, fecha: o.fecha_cierre && enPeriodo(o.fecha_cierre) ? o.fecha_cierre : o.fecha_apertura,
       codigo: porId[o.activo_id].codigo, equipo: porId[o.activo_id].nombre, ubicacion: porId[o.activo_id].ubicacion || '',
-      tipo: tipoOT(o), detalle: o.descripcion || '', estado: o.estado === 'CERRADA' ? 'Cerrada' : o.estado === 'EN_CURSO' ? 'En curso' : o.estado === 'CANCELADA' ? 'Cancelada' : 'Abierta',
+      tipo: tipoOT(o), detalle: noEjecutada(o) && o.motivo_cierre ? (o.descripcion || '') + ' — No ejecutada: ' + o.motivo_cierre : (o.descripcion || ''), estado: o.estado === 'CERRADA' ? 'Cerrada' : o.estado === 'EN_CURSO' ? 'En curso' : o.estado === 'CANCELADA' ? 'Cancelada' : 'Abierta',
       cierre: o.fecha_cierre || null,
     }));
     // Las preventivas de la misma visita (misma fecha, mismo texto) se resumen en una línea.
@@ -378,14 +409,26 @@
 
     // Desvíos: correctivas abiertas al corte + no conformidades del período vinculadas a equipos del cliente.
     const desvios = [];
-    ots.filter((o) => esCorrectiva(o) && o.fecha_apertura <= corte && !(o.estado === 'CERRADA' && o.fecha_cierre && o.fecha_cierre <= corte)).forEach((o) => {
+    ots.filter((o) => esCorrectiva(o) && !noEjecutada(o) && o.fecha_apertura <= corte && !(o.estado === 'CERRADA' && o.fecha_cierre && o.fecha_cierre <= corte)).forEach((o) => {
       const enSec3 = enPeriodo(o.fecha_apertura) || enPeriodo(o.fecha_cierre);
       const txt = String(o.descripcion || '');
       const primera = txt.split(/(?<=[.;])\s/)[0] || txt;
       desvios.push({ origen: 'OT correctiva abierta', ref: otNumero(o), fecha: o.fecha_apertura, codigo: porId[o.activo_id].codigo, equipo: porId[o.activo_id].nombre, detalle: enSec3 ? primera + ' (detalle en la sección 3)' : txt, estado: 'Abierta', dias: dias(o.fecha_apertura, corte) });
     });
-    (fx.nc || []).filter((n) => porId[n.activo_id] && enPeriodo(n.fecha)).forEach((n) => {
-      desvios.push({ origen: 'No conformidad', ref: n.id, fecha: n.fecha, codigo: porId[n.activo_id].codigo, equipo: porId[n.activo_id].nombre, detalle: n.descripcion || '', estado: n.estado === 'CERRADA' ? 'Cerrada' : 'Abierta', dias: n.estado === 'CERRADA' ? null : dias(n.fecha, corte) });
+    // Visitas u órdenes que se cerraron SIN ejecutar (estado CANCELADA, con motivo escrito): el cliente tiene que verlas.
+    ots.filter((o) => noEjecutada(o) && (enPeriodo(o.fecha_cierre) || enPeriodo(o.fecha_apertura))).forEach((o) => {
+      desvios.push({ origen: 'Servicio no ejecutado', ref: otNumero(o), fecha: o.fecha_cierre || o.fecha_apertura, codigo: porId[o.activo_id].codigo, equipo: porId[o.activo_id].nombre, detalle: (o.motivo_cierre || 'Sin motivo registrado') + (o.decidido_por ? ' (decidido por ' + o.decidido_por + ')' : ''), estado: 'Cancelada', dias: null });
+    });
+    // Mediciones del plan fuera de rango (ot_tareas_resultado).
+    const otPorId = {}; ots.forEach((o) => { otPorId[o.id] = o; });
+    const tareaPorId = {}; (fx.tareas || []).forEach((t) => { tareaPorId[t.id] = t; });
+    (fx.resultados || []).filter((x) => x.fuera_de_rango && otPorId[x.ot_id] && (enPeriodo(otPorId[x.ot_id].fecha_cierre) || enPeriodo(otPorId[x.ot_id].fecha_apertura))).forEach((x) => {
+      const o = otPorId[x.ot_id]; const t = tareaPorId[x.tarea_id] || {}; const corr = x.ot_correctiva_id ? ots.find((y) => y.id === x.ot_correctiva_id) : null;
+      desvios.push({ origen: 'Medición fuera de rango', ref: otNumero(o), fecha: o.fecha_cierre || o.fecha_apertura, codigo: porId[o.activo_id].codigo, equipo: porId[o.activo_id].nombre, detalle: ((t.accion || '') + ' ' + (t.contenido || '')).trim() + ': ' + x.valor_medido + (x.unidad ? ' ' + x.unidad : '') + (t.valor_min != null || t.valor_max != null ? ' (rango ' + (t.valor_min != null ? t.valor_min : '…') + ' a ' + (t.valor_max != null ? t.valor_max : '…') + ')' : ''), estado: corr ? 'Correctiva ' + otNumero(corr) : 'Sin correctiva', dias: null });
+    });
+    (fx.nc || []).filter((n) => (porId[n.activo_id] || otPorId[n.ot_id]) && enPeriodo(n.fecha)).forEach((n) => {
+      const act = porId[n.activo_id] || porId[otPorId[n.ot_id].activo_id];
+      desvios.push({ origen: 'No conformidad', ref: n.id, fecha: n.fecha, codigo: act.codigo, equipo: act.nombre, detalle: n.descripcion || '', estado: n.estado === 'CERRADA' ? 'Cerrada' : 'Abierta', dias: n.estado === 'CERRADA' ? null : dias(n.fecha, corte) });
     });
     (fx.eventos || []).filter((e) => e.tipo === 'hallazgo' && enPeriodo(String(e.ocurrido_en_dispositivo || '').slice(0, 10))).forEach((e) => {
       const o = ots.find((x) => x.id === e.ot_id); if (!o) return;
@@ -394,13 +437,13 @@
 
     // Fallas / reparaciones adicionales entre preventivos: correctivas del período.
     const cf = {}; (fx.codigos_falla || []).forEach((c) => { cf[c.id] = c; });
-    const reparaciones = ots.filter((o) => esCorrectiva(o) && (enPeriodo(o.fecha_apertura) || enPeriodo(o.fecha_cierre))).map((o) => {
+    const reparaciones = ots.filter((o) => esCorrectiva(o) && !noEjecutada(o) && (enPeriodo(o.fecha_apertura) || enPeriodo(o.fecha_cierre))).map((o) => {
       const f = o.codigo_falla_id ? cf[o.codigo_falla_id] : null;
       return { ot: otNumero(o), fecha: o.fecha_apertura, cierre: o.fecha_cierre || null, codigo: porId[o.activo_id].codigo, equipo: porId[o.activo_id].nombre, tipo: tipoOT(o), detalle: o.descripcion || '', falla: f ? f.problema : '', causa: f ? (f.causa || '') : '', accion: f ? (f.accion || '') : '', estado: o.estado === 'CERRADA' ? 'Cerrada' : 'Abierta' };
     });
 
     const enc = encuestas.filter((e) => enPeriodo(e.fecha));
-    const sat = { n: enc.length, general: ind.actual.satisfaccion, dim: ind.actual.satisfaccionDim, comentarios: enc.filter((e) => e.comentario).map((e) => ({ fecha: e.fecha, texto: e.comentario, por: e.respondida_por || '', puntaje: e.puntaje_general })) };
+    const sat = { n: enc.length, general: ind.actual.satisfaccion, dim: ind.actual.satisfaccionDim, comentarios: enc.filter((e) => e.comentario).map((e) => ({ fecha: e.fecha, texto: e.comentario, por: e.respondida_por || '', puntaje: e.puntaje_general })), bajas: enc.filter((e) => e.puntaje_general <= 2).map((e) => ({ fecha: e.fecha, puntaje: e.puntaje_general, nc: e.no_conformidad_id || null })) };
 
     // Próximas visitas: tareas con vencimiento en los 45 días siguientes al corte.
     const lim = sumarDias(corte, 45); const aPorId = porId;
@@ -416,9 +459,31 @@
     });
     const proximas = Object.keys(prox).sort().map((k) => ({ fecha: k, equipos: prox[k].equipos.size, tipo: prox[k].mayor ? 'Visita mayor' : prox[k].trimestral ? 'Visita menor con tareas trimestrales' : 'Visita menor' }));
 
+    // Evolución de los últimos 6 meses (solo los meses en que había equipos a cargo).
+    const tendencia = [];
+    for (let k = 5; k >= 0; k--) {
+      const ym = sumarMeses(periodo, -k); const rr = rangoMes(ym);
+      const i = calcularIndicadores({ activos, ots, encuestas, solicitudes: fx.solicitudes, hoy, desde: rr.desde, hasta: rr.hasta });
+      if (i.equipos > 0) tendencia.push({ periodo: ym, enCurso: rr.hasta > hoy, equipos: i.equipos, cumplimiento: i.cumplimiento, fallas: i.fallas, disponibilidad: i.disponibilidad, satisfaccion: i.satisfaccion, encuestas: i.encuestas });
+    }
+    // Equipos reincidentes: 2 o más fallas en los últimos 180 días (el clásico "mal actor" de confiabilidad).
+    const raizMes = raizDe(activos); const desde180 = sumarDias(corte, -180); const porEq = {};
+    ots.filter((o) => esCorrectiva(o) && !noEjecutada(o) && o.fecha_apertura >= desde180 && o.fecha_apertura <= corte).forEach((o) => { const e = raizMes[o.activo_id]; (porEq[e] = porEq[e] || []).push(o); });
+    const reincidentes = Object.keys(porEq).filter((e) => porEq[e].length >= 2).map((e) => ({ codigo: porId[e].codigo, equipo: porId[e].nombre, fallas: porEq[e].length, ultima: porEq[e].map((o) => o.fecha_apertura).sort().pop(), ots: porEq[e].map(otNumero) }));
+    // Resumen ejecutivo: lo primero que lee el cliente, armado solo con los números del informe.
+    const ia = ind.actual; const abiertasCorr = desvios.filter((x) => x.origen === 'OT correctiva abierta').length;
+    const resumen = [];
+    resumen.push(ia.preventivasProgramadas ? `Se ejecutaron ${ia.preventivasATiempo} de ${ia.preventivasProgramadas} visitas preventivas programadas sobre ${ia.equipos} equipos (${ia.cumplimiento}% a tiempo).` : `No había visitas preventivas programadas en el período sobre los ${ia.equipos} equipos a cargo.`);
+    resumen.push(ia.fallas ? `Hubo ${ia.fallas} falla(s) entre visitas preventivas${abiertasCorr ? ' y ' + abiertasCorr + ' sigue(n) abierta(s)' : ', todas resueltas'}.` : 'No hubo fallas entre visitas preventivas.');
+    if (desvios.length) resumen.push(`${desvios.length} desvío(s) en seguimiento (sección 2).`);
+    if (reincidentes.length) resumen.push(`Atención: ${reincidentes.length} equipo(s) con fallas repetidas en los últimos 6 meses (sección 3).`);
+    resumen.push(sat.n ? `Satisfacción del cliente: ${numFmt(sat.general, 1)} / 5 sobre ${sat.n} respuesta(s).` : 'Todavía no hay respuestas de la encuesta de satisfacción del período.');
+    if (proximas.length) resumen.push(`Próxima visita programada: ${fecha(proximas[0].fecha)} (${proximas[0].tipo.toLowerCase()}).`);
+
     return {
+      resumen, tendencia, reincidentes,
       tipo: 'MENSUAL', periodo, cliente: clienteDatos(fx.cliente), emitido: hoy, corte, enCurso: r.hasta > hoy,
-      flota: { equipos: ind.actual.equipos, sinPlan: activos.filter((a) => !(fx.asignaciones || []).some((x) => x.activo_id === a.id)).length },
+      flota: { equipos: ind.actual.equipos, partes: activos.filter((a) => a.activo_padre_id).length, sinPlan: activos.filter(esEquipo).filter((a) => !(fx.asignaciones || []).some((x) => x.activo_id === a.id)).length },
       indicadores: ind, metas: METAS,
       visitas, trabajos, desvios, reparaciones, satisfaccion: sat, proximas,
     };
@@ -452,7 +517,8 @@
     const ots = (fx.ots || []).filter((o) => porId[o.activo_id] && ((o.fecha_apertura >= r.desde && o.fecha_apertura <= r.hasta) || (o.fecha_cierre && o.fecha_cierre >= r.desde && o.fecha_cierre <= r.hasta)))
       .sort((a, b) => String(a.fecha_apertura).localeCompare(String(b.fecha_apertura)) || String(porId[a.activo_id].codigo).localeCompare(String(porId[b.activo_id].codigo)));
     const por = (arr, k) => { const m = {}; (arr || []).forEach((x) => { (m[x[k]] = m[x[k]] || []).push(x); }); return m; };
-    const ev = por(extras.eventos, 'ot_id'), fo = por(extras.fotos, 'ot_id'), fi = por(extras.firmas, 'ot_id'), re = por(extras.repuestos, 'ot_id');
+    const ev = por(extras.eventos, 'ot_id'), fo = por(extras.fotos, 'ot_id'), fi = por(extras.firmas, 'ot_id'), re = por(extras.repuestos, 'ot_id'), rs = por(extras.resultados, 'ot_id');
+    const tareaPorId = {}; (fx.tareas || []).forEach((t) => { tareaPorId[t.id] = t; });
     const planIds = []; (fx.asignaciones || []).forEach((a) => { if (porId[a.activo_id] && planIds.indexOf(a.plan_id) < 0) planIds.push(a.plan_id); });
     return {
       tipo: 'ANEXO', periodo, cliente: clienteDatos(fx.cliente), emitido: hoy,
@@ -463,8 +529,10 @@
         fotos: (fo[o.id] || []).map((x) => ({ path: x.storage_path, nombre: x.nombre_archivo, etiqueta: x.etiqueta || '' })),
         firmas: (fi[o.id] || []).map((x) => ({ rol: x.rol_firma, nombre: x.nombre, dni: x.dni || '', firmado_en: x.firmado_en, hash: x.hash_contenido, path: x.imagen_path })),
         repuestos: (re[o.id] || []).map((x) => ({ nombre: x.nombre, cantidad: x.cantidad })),
+        motivo_cierre: o.motivo_cierre || '', decidido_por: o.decidido_por || '',
+        resultados: (rs[o.id] || []).map((x) => { const t = tareaPorId[x.tarea_id] || {}; return { tarea: ((t.accion || '') + ' ' + (t.contenido || '')).trim(), completada: !!x.completada, valor: x.valor_medido, unidad: x.unidad || t.unidad || '', min: t.valor_min != null ? t.valor_min : null, max: t.valor_max != null ? t.valor_max : null, fuera: !!x.fuera_de_rango, correctiva: x.ot_correctiva_id || null }; }),
       })),
-      tareasPlanes: tareasPorPlan(fx.planes, fx.tareas, planIds).map((x) => ({ plan: { id: x.plan.id, nombre: x.plan.nombre, fuente: x.plan.fuente || '' }, tareas: x.tareas.map((t) => ({ frecuencia: t.frecuencia_dias, sistema: t.sistema, accion: t.accion, contenido: t.contenido })) })),
+      tareasPlanes: tareasPorPlan(fx.planes, fx.tareas, planIds).map((x) => ({ plan: { id: x.plan.id, nombre: x.plan.nombre, fuente: x.plan.fuente || '' }, tareas: x.tareas.map((t) => ({ frecuencia: t.frecuencia_dias, sistema: t.sistema, accion: t.accion, contenido: t.contenido + rangoTxt(t) })) })),
     };
   }
 
@@ -534,6 +602,8 @@
     .firma-bx img { max-height:15mm; max-width:100%; display:block; margin-bottom:1mm; }
     .bloque { break-inside:avoid; page-break-inside:avoid; border:.2mm solid #cfcfcf; padding:2mm 3mm; margin:2mm 0; }
     .vacio { color:#555; font-style:italic; margin:1mm 0 3mm; }
+    .resumen { background:#f3f3f3; border-left:1.2mm solid #4a4a4a; padding:2.4mm 3.6mm; margin:2mm 0 3mm; break-inside:avoid; page-break-inside:avoid; }
+    .resumen p { margin:0 0 1mm; font-size:8.6pt; }
     @media print {
       body { background:#fff; }
       .toolbar { display:none !important; }
@@ -594,7 +664,7 @@
     const sinPlan = plan.filter((p) => p.sinPlan);
 
     const resumenCaja = `<div class="cajas">
-      <div class="caja"><div class="v">${d.resumen.equipos}</div><div class="l">Equipos relevados</div></div>
+      <div class="caja"><div class="v">${d.resumen.equipos}</div><div class="l">Equipos relevados${d.resumen.partes ? ' (+ ' + d.resumen.partes + ' partes)' : ''}</div></div>
       <div class="caja"><div class="v">${d.resumen.categorias.length}</div><div class="l">Tipos de equipo</div></div>
       <div class="caja"><div class="v">${d.resumen.hallazgos}</div><div class="l">Hallazgos registrados</div></div>
       <div class="caja"><div class="v">${d.resumen.equipos - d.resumen.sinPlan}/${d.resumen.equipos}</div><div class="l">Con plan de mantenimiento</div></div>
@@ -603,7 +673,7 @@
 
     const catastro = tabla(
       [{ t: 'Código', w: 14 }, { t: 'Equipo', w: 16 }, { t: 'Ubicación', w: 11 }, { t: 'Marca / modelo', w: 13 }, { t: 'N° de serie', w: 12 }, { t: 'Características', w: 12 }, { t: 'Clasificación ISO 14224', w: 12 }, { t: 'Crit.', w: 5, c: 1 }, { t: 'Estado', w: 5, c: 1 }],
-      d.activos.map((a) => [a.codigo, a.nombre, a.ubicacion, [a.marca, a.modelo].filter(Boolean).join(' ') || '—', a.serie || '—', a.ficha || '—', a.categoria_iso || a.categoria, (a.criticidad || '—').slice(0, 5), a.estado === 'ACTIVO' ? 'Activo' : a.estado]),
+      d.activos.map((a) => [a.codigo, (a.es_parte ? '↳ ' : '') + a.nombre, a.ubicacion, [a.marca, a.modelo].filter(Boolean).join(' ') || '—', a.serie || '—', a.ficha || '—', a.categoria_iso || a.categoria, (a.criticidad || '—').slice(0, 5), a.estado === 'ACTIVO' ? 'Activo' : a.estado]),
     );
 
     const hallHtml = d.hallazgos.length ? tabla(
@@ -688,6 +758,8 @@
       ${kpi('Órdenes atrasadas (más de 7 días)', String(ia.backlog), '', semaforo(ia.backlog, M.backlog, 'max'), `${ia.abiertas} orden(es) abiertas al cierre · meta ${M.backlog}`)}
     </div>`;
 
+    const rp = ia.respuestas;
+    const respHtml = rp && rp.n ? `<p><b>Tiempo de respuesta:</b> ${rp.aTiempo} de ${rp.n} solicitud(es) u orden(es) correctivas atendidas dentro del plazo acordado (${rp.pct}%) · meta 100%.</p>` : '';
     const acum = ac ? `<p class="nota"><b>Acumulado desde ${esc(fecha(ac.desde))}:</b> ${ac.fallas} falla(s) en ${numFmt(ac.diasEquipo, 0)} días-equipo` +
       (ac.fallas ? ` → MTBF acumulado ${numFmt(ac.mtbfDias, 0)} días` : ' → sin fallas') + `; disponibilidad estimada ${ac.disponibilidad == null ? '—' : numFmt(ac.disponibilidad, 1) + '%'}.</p>` : '';
 
@@ -709,9 +781,16 @@
     const s = d.satisfaccion;
     const satHtml = s.n ? `<p><b>${numFmt(s.general, 1)} / 5</b> promedio general sobre ${s.n} respuesta(s) · meta ≥ ${numFmt(M.satisfaccion, 1)}.` +
       ` ${['puntualidad', 'calidad', 'comunicacion'].filter((k) => s.dim[k] != null).map((k) => `${k === 'comunicacion' ? 'Comunicación' : k.charAt(0).toUpperCase() + k.slice(1)}: <b>${numFmt(s.dim[k], 1)}</b>`).join(' · ')}</p>` +
+      (s.bajas && s.bajas.length ? `<p class="estado-w">${s.bajas.length} respuesta(s) con puntaje bajo (2 o menos): ${s.bajas.map((b) => (b.nc ? 'se abrió la no conformidad ' + esc(b.nc) : 'sin no conformidad registrada')).join('; ')}.</p>` : '') +
       (s.comentarios.length ? s.comentarios.map((x) => `<p class="nota">“${esc(x.texto)}”${x.por ? ' — ' + esc(x.por) : ''} (${esc(fecha(x.fecha))})</p>`).join('') : '')
       : '<p class="vacio">Sin respuestas de la encuesta de satisfacción en el período.</p>';
 
+    const reincHtml = d.reincidentes && d.reincidentes.length ? `<h3>Equipos con fallas repetidas (últimos 6 meses)</h3>` + tabla(
+      [{ t: 'Equipo', w: 38 }, { t: 'Fallas', w: 8, c: 1 }, { t: 'Última', w: 14, c: 1 }, { t: 'Órdenes', w: 40 }],
+      d.reincidentes.map((x) => [x.codigo + ' — ' + x.equipo, String(x.fallas), fecha(x.ultima), x.ots.join(', ')])) + '<p class="nota">Se recomienda un análisis de causa raíz de estos equipos: dos o más fallas en seis meses indican un problema que el mantenimiento rutinario no está resolviendo.</p>' : '';
+    const tendHtml = d.tendencia && d.tendencia.length >= 2 ? `<h3>Evolución de los últimos meses</h3>` + tabla(
+      [{ t: 'Mes', w: 20 }, { t: 'Equipos', w: 10, c: 1 }, { t: 'Cumplimiento', w: 17, c: 1 }, { t: 'Fallas', w: 10, c: 1 }, { t: 'Disponibilidad', w: 18, c: 1 }, { t: 'Satisfacción', w: 25, c: 1 }],
+      d.tendencia.map((x) => [mesLargo(x.periodo) + (x.enCurso ? ' (en curso)' : ''), String(x.equipos), x.cumplimiento == null ? '—' : x.cumplimiento + '%', String(x.fallas), x.disponibilidad == null ? '—' : numFmt(x.disponibilidad, 1) + '%', x.encuestas ? numFmt(x.satisfaccion, 1) + ' / 5 (' + x.encuestas + ')' : 'sin respuestas'])) : '';
     const proxHtml = d.proximas.length ? tabla(
       [{ t: 'Fecha programada', w: 20, n: 1 }, { t: 'Tipo de visita', w: 55 }, { t: 'Equipos', w: 25, c: 1 }],
       d.proximas.map((x) => [fecha(x.fecha), x.tipo, String(x.equipos)]),
@@ -720,12 +799,13 @@
     const cuerpo = `
       <h1 class="doc">Informe Mensual de Servicio — ${esc(mesLargo(d.periodo))}</h1>
       <p class="sub">${esc(corteTxt)} · Emitido el ${esc(fechaLarga(d.emitido))}</p>
-      ${bloqueCliente(c, `<div class="k">Equipos a cargo</div><div>${d.flota.equipos}</div><div class="k">Período</div><div>${esc(fecha(ia.desde))} al ${esc(fecha(ia.hasta))}</div>`)}
+      ${bloqueCliente(c, `<div class="k">Equipos a cargo</div><div>${d.flota.equipos}${d.flota.partes ? ' (+ ' + d.flota.partes + ' partes)' : ''}</div><div class="k">Período</div><div>${esc(fecha(ia.desde))} al ${esc(fecha(ia.hasta))}</div>`)}
+      ${d.resumen && d.resumen.length ? `<div class="resumen"><b>Resumen del mes</b>${d.resumen.map((l) => `<p>• ${esc(l)}</p>`).join('')}</div>` : ''}
       <h2 class="sec">1. Servicio realizado</h2>${visitasHtml}
       <h2 class="sec">2. Desvíos y hallazgos detectados</h2>${desviosHtml}
-      <h2 class="sec">3. Fallas y reparaciones adicionales entre preventivos</h2>${repHtml}
+      <h2 class="sec">3. Fallas y reparaciones adicionales entre preventivos</h2>${repHtml}${reincHtml}
       <h2 class="sec">4. Encuesta de satisfacción</h2>${satHtml}
-      <h2 class="sec">5. Indicadores de gestión del mantenimiento</h2>${kpis}${acum}
+      <h2 class="sec">5. Indicadores de gestión del mantenimiento</h2>${kpis}${respHtml}${acum}${tendHtml}
       <p class="nota"><b>Definiciones.</b> Cumplimiento: visitas preventivas cerradas en su fecha sobre las programadas del mes. MTBF: días-equipo en servicio dividido la cantidad de fallas (correctivas) del período. MTTR: promedio entre apertura y cierre de las reparaciones cerradas en el mes. Disponibilidad estimada: 1 − días-equipo con una orden correctiva abierta / días-equipo en servicio (criterio conservador: GS no mide horas de marcha). Mantenimiento planificado: órdenes preventivas sobre el total de órdenes del mes. Orden atrasada: abierta hace más de 7 días.</p>
       <h2 class="sec">6. Próximas visitas programadas</h2>${proxHtml}
       <div class="firmas"><div class="firma-bx">Por GS Group<br><span class="nota">Nombre, firma y fecha</span></div><div class="firma-bx">Conformidad del cliente<br><span class="nota">Nombre, firma y fecha</span></div></div>`;
@@ -775,18 +855,21 @@
     const c = d.cliente;
     // El detalle por orden solo se imprime cuando hay algo que agregar al registro (evidencia, repuestos,
     // firmas) o no es una visita preventiva de rutina: 19 bloques idénticos no informan nada.
-    const conDetalle = d.ots.filter((o) => o.tipo !== 'Preventivo' || o.eventos.length || o.fotos.length || o.firmas.length || o.repuestos.length || o.certificado_por);
+    const conDetalle = d.ots.filter((o) => o.tipo !== 'Preventivo' || o.estado === 'CANCELADA' || (o.resultados && o.resultados.length) || o.eventos.length || o.fotos.length || o.firmas.length || o.repuestos.length || o.certificado_por);
     const sinDetalle = d.ots.length - conDetalle.length;
     const bloques = d.ots.length ? (conDetalle.map((o) => {
       const ev = o.eventos.length ? tabla([{ t: 'Cuándo', w: 22, n: 1 }, { t: 'Evento', w: 30 }, { t: 'Nota', w: 48 }], o.eventos.map((e) => [e.cuando ? new Date(e.cuando).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }) : '—', EVENTO_TXT[e.tipo] || e.tipo, e.nota])) : '';
       const fo = o.fotos.length ? `<div class="fotos">${o.fotos.map((f) => `<figure>${urls[f.path] ? `<img src="${urls[f.path]}" alt="${esc(f.nombre)}">` : '<div style="height:42mm;background:#eee"></div>'}<figcaption>${esc(f.etiqueta ? f.etiqueta + ' — ' : '')}${esc(f.nombre)}</figcaption></figure>`).join('')}</div>` : '';
+      const rs = o.resultados && o.resultados.length ? tabla([{ t: 'Tarea del plan', w: 46 }, { t: 'Resultado', w: 14, c: 1 }, { t: 'Valor medido', w: 20, c: 1 }, { t: 'Rango', w: 20, c: 1 }],
+        o.resultados.map((x) => [x.tarea, x.completada ? 'Realizada' : 'No realizada', x.valor != null && x.valor !== '' ? x.valor + (x.unidad ? ' ' + x.unidad : '') + (x.fuera ? '  ⚠ fuera de rango' : '') : '—', x.min != null || x.max != null ? (x.min != null ? x.min : '…') + ' a ' + (x.max != null ? x.max : '…') : '—'])) : '';
+      const sinEj = o.estado === 'CANCELADA' ? `<p class="estado-w">Cerrada sin ejecutar${o.decidido_por ? ' por ' + esc(o.decidido_por) : ''}: ${esc(o.motivo_cierre || 'sin motivo registrado')}</p>` : '';
       const fi = o.firmas.length ? o.firmas.map((f) => `<p class="nota">${esc(ROL_FIRMA_TXT[f.rol] || f.rol)}: <b>${esc(f.nombre)}</b>${f.dni ? ' (DNI ' + esc(f.dni) + ')' : ''} · ${esc(f.firmado_en ? new Date(f.firmado_en).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' }) : '')} · huella ${esc(String(f.hash || '').slice(0, 12))}</p>`).join('') : (o.certificado_por ? `<p class="nota">Cierre certificado por: <b>${esc(o.certificado_por)}</b></p>` : '');
       return `<div class="bloque">
-        <div class="datos" style="margin:0 0 1.5mm"><div class="k">${esc(o.numero)}</div><div><b>${esc(o.codigo)} — ${esc(o.equipo)}</b></div><div class="k">Tipo / estado</div><div>${esc(o.tipo)} · ${esc(o.estado === 'CERRADA' ? 'Cerrada' : o.estado === 'EN_CURSO' ? 'En curso' : 'Abierta')}</div>
+        <div class="datos" style="margin:0 0 1.5mm"><div class="k">${esc(o.numero)}</div><div><b>${esc(o.codigo)} — ${esc(o.equipo)}</b></div><div class="k">Tipo / estado</div><div>${esc(o.tipo)} · ${esc(o.estado === 'CERRADA' ? 'Cerrada' : o.estado === 'EN_CURSO' ? 'En curso' : o.estado === 'CANCELADA' ? 'Sin ejecutar' : 'Abierta')}</div>
         <div class="k">Ubicación</div><div>${esc(o.ubicacion || '—')}</div><div class="k">Apertura / cierre</div><div>${esc(fecha(o.apertura))} / ${esc(o.cierre ? fecha(o.cierre) : '—')}</div></div>
         <p>${esc(o.descripcion || 'Sin descripción.')}</p>
         ${o.repuestos.length ? `<p class="nota"><b>Repuestos:</b> ${o.repuestos.map((r) => esc(r.nombre) + ' ×' + esc(r.cantidad)).join(', ')}</p>` : ''}
-        ${ev}${fo}${fi}</div>`;
+        ${sinEj}${rs}${ev}${fo}${fi}</div>`;
     }).join('') + (sinDetalle ? `<p class="nota">Las ${sinDetalle} orden(es) preventiva(s) restantes son visitas de rutina según el plan técnico (sección C) y no registran evidencia adicional a la del registro de la sección A.</p>` : '')) : '<p class="vacio">No hubo órdenes de trabajo en el período.</p>';
     const resumen = tabla([{ t: 'Orden', w: 12, n: 1 }, { t: 'Fecha', w: 11, n: 1 }, { t: 'Equipo', w: 33 }, { t: 'Tipo', w: 14 }, { t: 'Estado', w: 12, c: 1 }, { t: 'Cierre', w: 18, c: 1 }],
       d.ots.map((o) => [o.numero.replace('OT N° ', 'N° '), fecha(o.apertura), o.codigo + ' — ' + o.equipo, o.tipo, o.estado === 'CERRADA' ? 'Cerrada' : 'Abierta', o.cierre ? fecha(o.cierre) : '—']));
@@ -818,7 +901,7 @@
     return { fotos, firmas };
   }
 
-  const API = { METAS, tipoOT, calcularIndicadores, indicadoresMensual, proyectarPlanAnual, tareasPorPlan, datosInicial, datosMensual, datosTecnico, datosAnexo, renderizar, rutasDeImagenes, otNumero, altaActivo, rangoMes, sumarMeses, mesLargo, fecha, esc, hoyISO, etiquetaFrecuencia, proximaVisitaMes, solape, esCorrectiva, esPreventiva, EVENTO_TXT };
+  const API = { METAS, tipoOT, raizDe, esEquipo, noEjecutada, calcularIndicadores, indicadoresMensual, proyectarPlanAnual, tareasPorPlan, datosInicial, datosMensual, datosTecnico, datosAnexo, renderizar, rutasDeImagenes, otNumero, altaActivo, rangoMes, sumarMeses, mesLargo, fecha, esc, hoyISO, etiquetaFrecuencia, proximaVisitaMes, solape, esCorrectiva, esPreventiva, EVENTO_TXT };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.GSInformes = Object.assign(root.GSInformes || {}, API);
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -895,22 +978,26 @@
     const encuestas = encR.error ? [] : (encR.data || []);
     const otIds = ots.map((o) => o.id);
     const eventos = otIds.length ? await enChunks('ot_eventos', 'ot_id', otIds).catch(() => []) : [];
-    estado.fx = { cliente, activos, asignaciones: asigVig, ots, planes, tareas, estados, categorias, nc, codigos_falla: fallas, encuestas, eventos, encuestasDisponibles: !encR.error };
+    // Mediciones por OT y solicitudes de cliente (con su plazo de respuesta): tablas de otra migración; si no están, el informe sale sin ellas.
+    const resultados = otIds.length ? await enChunks('ot_tareas_resultado', 'ot_id', otIds).catch(() => []) : [];
+    const solicitudes = ids.length ? await enChunks('solicitudes_cliente', 'activo_id', ids).catch(() => []) : [];
+    estado.fx = { cliente, activos, asignaciones: asigVig, ots, planes, tareas, estados, categorias, nc, codigos_falla: fallas, encuestas, eventos, resultados, solicitudes, encuestasDisponibles: !encR.error };
     estado.fxCliente = clienteId;
     return estado.fx;
   }
 
   // Fotos, firmas, eventos y repuestos de un conjunto de OT (para Técnico y Anexo).
   async function cargarEvidencia(otIds) {
-    if (!otIds.length) return { eventos: [], fotos: [], firmas: [], repuestos: [] };
-    const [eventos, fotos, firmas, rep] = await Promise.all([
+    if (!otIds.length) return { eventos: [], fotos: [], firmas: [], repuestos: [], resultados: [] };
+    const [eventos, fotos, firmas, rep, resultados] = await Promise.all([
       enChunks('ot_eventos', 'ot_id', otIds).catch(() => []),
       enChunks('documentos_ot', 'ot_id', otIds).catch(() => []),
       enChunks('firmas_ot', 'ot_id', otIds, 'id,ot_id,rol_firma,nombre,dni,imagen_path,firmado_en,hash_contenido').catch(() => []),
       enChunks('ot_repuestos_usados', 'ot_id', otIds, 'ot_id,cantidad,repuestos(nombre)').catch(() => []),
+      enChunks('ot_tareas_resultado', 'ot_id', otIds).catch(() => []),
     ]);
     return {
-      eventos, fotos: fotos.filter((f) => f.tipo === 'Foto'), firmas,
+      eventos, resultados, fotos: fotos.filter((f) => f.tipo === 'Foto'), firmas,
       repuestos: rep.map((r) => ({ ot_id: r.ot_id, cantidad: r.cantidad, nombre: r.repuestos ? r.repuestos.nombre : 'Repuesto' })),
     };
   }
@@ -1011,6 +1098,7 @@
             <div class="field"><label>Tipo</label><select id="inf-his-tipo" onchange="GSInformes.cargarHistorial()"><option value="">Todos</option><option value="INICIAL">Inicial</option><option value="MENSUAL">Mensual</option><option value="TECNICO">Técnico</option><option value="ANEXO">Anexo</option></select></div>
           </div>
         </div>
+        <div class="card" id="inf-his-control" style="display:none"></div>
         <div class="card"><div class="tbl-wrap"><table><thead><tr><th>Número</th><th>Tipo</th><th>Cliente</th><th>Período / OT</th><th>Emitido</th><th>Estado</th><th></th></tr></thead><tbody id="inf-his-tbody"></tbody></table></div></div>`,
     };
   }
@@ -1040,7 +1128,7 @@
       if (pagina === 'encuestas' && !$('inf-enc-fecha').value) $('inf-enc-fecha').value = I.hoyISO();
       const emitir = { servicio: 'inf-serv-emitir', tecnico: 'inf-tec-emitir', anexos: 'inf-anx-emitir', encuestas: 'inf-enc-guardar' }[pagina];
       if (emitir) $(emitir).style.display = puedeEmitir() ? '' : 'none';
-      if (pagina === 'historial') await cargarHistorial();
+      if (pagina === 'historial') { await cargarHistorial(); controlMensual(); }
     } catch (e) { alert('No se pudo abrir la sección: ' + e.message); }
   }
 
@@ -1054,7 +1142,7 @@
   function controlServicio(fx, tipo, periodo) {
     const av = [];
     if (!fx.activos.length) av.push(['d', 'El cliente no tiene equipos cargados.']);
-    const sinPlan = fx.activos.filter((a) => !fx.asignaciones.some((x) => x.activo_id === a.id));
+    const sinPlan = fx.activos.filter(I.esEquipo).filter((a) => !fx.asignaciones.some((x) => x.activo_id === a.id));
     if (sinPlan.length) av.push(['w', sinPlan.length + ' equipo(s) sin plan de mantenimiento: ' + sinPlan.slice(0, 4).map((a) => a.codigo).join(', ') + (sinPlan.length > 4 ? '…' : '')]);
     if (tipo === 'MENSUAL') {
       const r = I.rangoMes(periodo);
@@ -1145,7 +1233,10 @@
       const ev = await cargarEvidencia([otId]);
       const cats = {}; fx.categorias.forEach((c) => { cats[c.id] = c; });
       const delActivo = fx.ots.filter((o) => o.activo_id === act.id);
-      const ind = I.calcularIndicadores({ activos: [act], ots: fx.ots, encuestas: [], desde: I.altaActivo(act) || I.hoyISO(), hasta: I.hoyISO() });
+      // Indicadores del EQUIPO (si la orden es de una parte, el equipo del que cuelga, con todas sus partes).
+      const raiz = I.raizDe(fx.activos); const familia = fx.activos.filter((a) => raiz[a.id] === raiz[act.id]);
+      const eq = familia.find(I.esEquipo) || act;
+      const ind = I.calcularIndicadores({ activos: familia, ots: fx.ots, encuestas: [], desde: I.altaActivo(eq) || I.hoyISO(), hasta: I.hoyISO() });
       const ultPrev = delActivo.filter((o) => I.esPreventiva(o) && o.estado === 'CERRADA' && o.fecha_cierre).map((o) => o.fecha_cierre).sort().pop() || null;
       const datos = I.datosTecnico(ot, act, {
         categorias: cats, eventos: ev.eventos, fotos: ev.fotos, firmas: ev.firmas, repuestos: ev.repuestos, codigoFalla: ot.codigo_falla_id ? fx.codigos_falla.find((c) => c.id === ot.codigo_falla_id) : null,
@@ -1231,6 +1322,37 @@
       <td><button class="btn ghost" onclick="GSInformes.reabrir('${esc(f.id)}')">Abrir</button> ${puedeEmitir() && f.estado === 'EMITIDO' ? `<button class="btn ghost" onclick="GSInformes.anular('${esc(f.id)}')">Anular</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:20px">Todavía no se emitió ningún informe</td></tr>';
   }
 
+  // Control mensual: qué clientes con equipos todavía no tienen el Informe Mensual del mes anterior.
+  // Es el seguimiento que pide el proceso (ISO 9001 §8.5/§9.1): el informe sale todos los meses o se ve que falta.
+  async function controlMensual() {
+    const caja = $('inf-his-control'); if (!caja) return;
+    try {
+      const prev = I.sumarMeses(mesActual(), -1);
+      const [{ data: act, error: e1 }, { data: inf, error: e2 }] = await Promise.all([
+        sb.from('activos').select('cliente_id,estado').limit(5000),
+        sb.from('informes_emitidos').select('cliente_id').eq('tipo', 'MENSUAL').eq('periodo', prev).eq('estado', 'EMITIDO'),
+      ]);
+      if (e1 || e2) { caja.style.display = 'none'; return; }
+      const conEquipos = Array.from(new Set((act || []).filter((a) => a.cliente_id && (!a.estado || a.estado === 'ACTIVO')).map((a) => a.cliente_id)));
+      const emitidos = new Set((inf || []).map((x) => x.cliente_id));
+      const nom = {}; (estado.clientes || []).forEach((c) => { nom[c.id] = c.nombre; });
+      const pendientes = conEquipos.filter((c) => !emitidos.has(c) && nom[c]);
+      caja.style.display = 'block';
+      caja.innerHTML = `<div class="card-ttl">Informes mensuales de ${esc(I.mesLargo(prev))}</div>
+        <div class="card-sub">${conEquipos.length - pendientes.length} de ${conEquipos.length} cliente(s) con equipos ya tienen su informe emitido</div>` +
+        (pendientes.length ? `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">${pendientes.map((c) => `<button class="btn ghost" onclick="GSInformes.prepararMensual('${esc(c)}','${esc(prev)}')">Preparar — ${esc(nom[c])}</button>`).join('')}</div>` : '<div style="color:var(--good);font-size:13px;margin-top:6px">✓ No hay informes mensuales pendientes.</div>');
+    } catch (e) { caja.style.display = 'none'; }
+  }
+
+  // Salta a Informes de Servicio con el cliente y el período ya elegidos.
+  async function prepararMensual(clienteId, periodo) {
+    if (typeof irAModulo === 'function') irAModulo('informes-servicio');
+    await abrir('servicio');
+    $('inf-serv-tipo').value = 'MENSUAL'; alElegirTipoServicio();
+    $('inf-serv-cliente').value = clienteId; $('inf-serv-periodo').value = periodo;
+    alElegirCliente('servicio');
+  }
+
   async function reabrir(id) {
     const w = abrirVentana();
     try {
@@ -1251,5 +1373,5 @@
     cargarHistorial();
   }
 
-  Object.assign(root.GSInformes, { abrir, alElegirCliente, alElegirTipoServicio, alElegirOT, generarServicio, generarTecnico, generarAnexo, guardarEncuesta, borrarEncuesta, cargarHistorial, reabrir, anular });
+  Object.assign(root.GSInformes, { abrir, alElegirCliente, alElegirTipoServicio, alElegirOT, generarServicio, generarTecnico, generarAnexo, guardarEncuesta, borrarEncuesta, cargarHistorial, controlMensual, prepararMensual, reabrir, anular });
 })(typeof window !== 'undefined' ? window : globalThis);

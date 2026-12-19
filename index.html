@@ -329,6 +329,7 @@ tr:hover td{background:var(--bg)}
     <button class="topbar-item" data-modulo="comercial" onclick="mostrarModulo(this,'comercial')">Comercial</button>
     <button class="topbar-item" data-modulo="compras" onclick="mostrarModulo(this,'compras')">Compras</button>
     <button class="topbar-item" data-modulo="activos" onclick="mostrarModulo(this,'activos')">Activos y Mantenimiento</button>
+    <button class="topbar-item" data-modulo="informes" onclick="mostrarModulo(this,'informes')">Informes</button>
     <button class="topbar-item" data-modulo="calidad" onclick="mostrarModulo(this,'calidad')">Calidad</button>
     <button class="topbar-item" data-modulo="datos-maestros" onclick="mostrarModulo(this,'datos-maestros')">Datos Maestros</button>
   </nav>
@@ -381,6 +382,14 @@ tr:hover td{background:var(--bg)}
       <button class="nav-item" onclick="nav(this,'confiabilidad')"><span class="nav-pip"></span>Disponibilidad y Confiabilidad</button>
       <button class="nav-item" onclick="nav(this,'calendario-mtto')"><span class="nav-pip"></span>Calendario de Mantenimiento</button>
       <button class="nav-item" onclick="nav(this,'solicitudes-cliente')"><span class="nav-pip"></span>Solicitudes de Clientes</button>
+    </div>
+    <div class="nav-group" data-modulo="informes">
+      <div class="nav-section">Informes a Clientes</div>
+      <button class="nav-item" onclick="nav(this,'informes-servicio');GSInformes.abrir('servicio')"><span class="nav-pip"></span>Informes de Servicio</button>
+      <button class="nav-item" onclick="nav(this,'informes-tecnico');GSInformes.abrir('tecnico')"><span class="nav-pip"></span>Informe Técnico</button>
+      <button class="nav-item" onclick="nav(this,'informes-anexos');GSInformes.abrir('anexos')"><span class="nav-pip"></span>Anexos</button>
+      <button class="nav-item" onclick="nav(this,'informes-encuestas');GSInformes.abrir('encuestas')"><span class="nav-pip"></span>Encuestas de Satisfacción</button>
+      <button class="nav-item" onclick="nav(this,'informes-historial');GSInformes.abrir('historial')"><span class="nav-pip"></span>Historial de Informes</button>
     </div>
     <div class="nav-group" data-modulo="calidad">
       <div class="nav-section">Calidad</div>
@@ -1497,6 +1506,12 @@ tr:hover td{background:var(--bg)}
   </tr></thead><tbody id="tbl-gscare-leads"></tbody></table></div></div>
 </div>
 
+<!-- INFORMES A CLIENTES (docs/informes.js arma el contenido al abrir cada página) -->
+<div class="page" id="page-informes-servicio"></div>
+<div class="page" id="page-informes-tecnico"></div>
+<div class="page" id="page-informes-anexos"></div>
+<div class="page" id="page-informes-encuestas"></div>
+<div class="page" id="page-informes-historial"></div>
 </main>
 </div>
 </div>
@@ -7239,5 +7254,6 @@ function toggleSidebar(forzar) {
   document.getElementById('shell').classList.toggle('sidebar-open', forzar);
 }
 </script>
+<script src="informes.js"></script>
 </body>
 </html>

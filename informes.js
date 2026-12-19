@@ -73,6 +73,14 @@
   // "Cierre sin ejecutar" reutiliza CANCELADA con motivo escrito: no cuenta como hecha
   // (no suma al cumplimiento ni cierra una falla) y tampoco como orden abierta.
   const noEjecutada = (o) => o.estado === 'CANCELADA';
+  // Una sola respuesta por OT, la última: la de verificación (seguimiento tras reabrir la OT y resolver la NC)
+  // reemplaza a la original, así una misma orden no pesa doble. Se evalúa "al corte": en el mes del reclamo cuenta el reclamo.
+  function encuestasVigentes(encs, hasta) {
+    const ord = (e) => String(e.fecha) + '|' + (e.es_verificacion ? '1' : '0') + '|' + String(e.created_at || '');
+    const ultima = {};
+    (encs || []).filter((e) => e.ot_id && (!hasta || e.fecha <= hasta)).forEach((e) => { const u = ultima[e.ot_id]; if (!u || ord(e) > ord(u)) ultima[e.ot_id] = e; });
+    return (encs || []).filter((e) => !e.ot_id || (hasta && e.fecha > hasta) || ultima[e.ot_id] === e);
+  }
   // Partes (activos.activo_padre_id): un equipo es lo que no tiene padre. Las órdenes de una
   // parte cuentan para el equipo del que cuelga.
   const esEquipo = (a) => !a.activo_padre_id;
@@ -188,7 +196,7 @@
     const respATiempo = respondibles.filter((x) => x.respondida_en && x.respondida_en <= x.respuesta_vence);
     const respuestas = { n: respondibles.length, aTiempo: respATiempo.length, pct: respondibles.length ? redondear(respATiempo.length / respondibles.length * 100, 0) : null };
 
-    const enc = (p.encuestas || []).filter((e) => enPeriodo(e.fecha));
+    const enc = encuestasVigentes(p.encuestas, corte).filter((e) => enPeriodo(e.fecha));
     const prom = (k) => { const v = enc.map((e) => e[k]).filter((x) => x != null); return v.length ? redondear(v.reduce((a, b) => a + b, 0) / v.length, 1) : null; };
 
     return {
@@ -442,8 +450,9 @@
       return { ot: otNumero(o), fecha: o.fecha_apertura, cierre: o.fecha_cierre || null, codigo: porId[o.activo_id].codigo, equipo: porId[o.activo_id].nombre, tipo: tipoOT(o), detalle: o.descripcion || '', falla: f ? f.problema : '', causa: f ? (f.causa || '') : '', accion: f ? (f.accion || '') : '', estado: o.estado === 'CERRADA' ? 'Cerrada' : 'Abierta' };
     });
 
-    const enc = encuestas.filter((e) => enPeriodo(e.fecha));
-    const sat = { n: enc.length, general: ind.actual.satisfaccion, dim: ind.actual.satisfaccionDim, comentarios: enc.filter((e) => e.comentario).map((e) => ({ fecha: e.fecha, texto: e.comentario, por: e.respondida_por || '', puntaje: e.puntaje_general })), bajas: enc.filter((e) => e.puntaje_general <= 2).map((e) => ({ fecha: e.fecha, puntaje: e.puntaje_general, nc: e.no_conformidad_id || null })) };
+    const encTodas = encuestas.filter((e) => enPeriodo(e.fecha));
+    const enc = encuestasVigentes(encuestas, corte).filter((e) => enPeriodo(e.fecha));
+    const sat = { n: enc.length, reclamos: encTodas.filter((e) => e.puntaje_general <= 2).length, general: ind.actual.satisfaccion, dim: ind.actual.satisfaccionDim, comentarios: enc.filter((e) => e.comentario).map((e) => ({ fecha: e.fecha, texto: e.comentario, por: e.respondida_por || '', puntaje: e.puntaje_general })), bajas: encTodas.filter((e) => e.puntaje_general <= 2).map((e) => { const v = e.ot_id && encuestas.find((x) => x.es_verificacion && x.ot_id === e.ot_id && x.fecha >= e.fecha && x.puntaje_general >= 4 && x.fecha <= corte); return { fecha: e.fecha, puntaje: e.puntaje_general, nc: e.no_conformidad_id || null, verificada: v ? v.fecha : null }; }) };
 
     // Próximas visitas: tareas con vencimiento en los 45 días siguientes al corte.
     const lim = sumarDias(corte, 45); const aPorId = porId;
@@ -781,7 +790,7 @@
     const s = d.satisfaccion;
     const satHtml = s.n ? `<p><b>${numFmt(s.general, 1)} / 5</b> promedio general sobre ${s.n} respuesta(s) · meta ≥ ${numFmt(M.satisfaccion, 1)}.` +
       ` ${['puntualidad', 'calidad', 'comunicacion'].filter((k) => s.dim[k] != null).map((k) => `${k === 'comunicacion' ? 'Comunicación' : k.charAt(0).toUpperCase() + k.slice(1)}: <b>${numFmt(s.dim[k], 1)}</b>`).join(' · ')}</p>` +
-      (s.bajas && s.bajas.length ? `<p class="estado-w">${s.bajas.length} respuesta(s) con puntaje bajo (2 o menos): ${s.bajas.map((b) => (b.nc ? 'se abrió la no conformidad ' + esc(b.nc) : 'sin no conformidad registrada')).join('; ')}.</p>` : '') +
+      (s.bajas && s.bajas.length ? `<p class="estado-w">${s.bajas.length} respuesta(s) con puntaje bajo (2 o menos): ${s.bajas.map((b) => (b.nc ? 'se abrió la no conformidad ' + esc(b.nc) : 'sin no conformidad registrada') + (b.verificada ? ', resuelta y verificada por el cliente el ' + fecha(b.verificada) : '')).join('; ')}.</p>` : '') +
       (s.comentarios.length ? s.comentarios.map((x) => `<p class="nota">“${esc(x.texto)}”${x.por ? ' — ' + esc(x.por) : ''} (${esc(fecha(x.fecha))})</p>`).join('') : '')
       : '<p class="vacio">Sin respuestas de la encuesta de satisfacción en el período.</p>';
 
@@ -901,7 +910,7 @@
     return { fotos, firmas };
   }
 
-  const API = { METAS, tipoOT, raizDe, esEquipo, noEjecutada, calcularIndicadores, indicadoresMensual, proyectarPlanAnual, tareasPorPlan, datosInicial, datosMensual, datosTecnico, datosAnexo, renderizar, rutasDeImagenes, otNumero, altaActivo, rangoMes, sumarMeses, mesLargo, fecha, esc, hoyISO, etiquetaFrecuencia, proximaVisitaMes, solape, esCorrectiva, esPreventiva, EVENTO_TXT };
+  const API = { METAS, encuestasVigentes, tipoOT, raizDe, esEquipo, noEjecutada, calcularIndicadores, indicadoresMensual, proyectarPlanAnual, tareasPorPlan, datosInicial, datosMensual, datosTecnico, datosAnexo, renderizar, rutasDeImagenes, otNumero, altaActivo, rangoMes, sumarMeses, mesLargo, fecha, esc, hoyISO, etiquetaFrecuencia, proximaVisitaMes, solape, esCorrectiva, esPreventiva, EVENTO_TXT };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.GSInformes = Object.assign(root.GSInformes || {}, API);
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -6875,6 +6875,16 @@ function generarHTMLDocumento(presu, rubros, firmante) {
     .toolbar button { background:#fff; color:#1a1916; border:none; padding:9px 16px; border-radius:6px; font-weight:700; font-size:13px; cursor:pointer; }
     .papel { width:210mm; min-height:297mm; margin:16px auto; background:#fff; box-shadow:0 1px 8px rgba(0,0,0,.2); display:flex; flex-direction:column; }
     .papel > table.hoja { flex:1 0 auto; }
+    /* El texto siempre arranca arriba (como una carta); si es corto, queda aire abajo. Sin esto la celda del cuerpo lo centraba en vertical. */
+    table.hoja > tbody > tr > td { vertical-align:top; }
+    /* Vista en pantalla: hojas A4 reales (210x297 mm), cada una con membrete y pie; la arma el script del final. Al imprimir se usa .papel. */
+    #vista { padding:1px 0; }
+    .hoja-v { width:210mm; height:297mm; margin:16px auto; background:#fff; box-shadow:0 1px 8px rgba(0,0,0,.2); position:relative; overflow:hidden; }
+    .hoja-v .enc { position:absolute; top:0; left:0; right:0; }
+    .hoja-v .pie { position:absolute; bottom:0; left:0; right:0; margin:0; }
+    .hoja-v .cuerpo { padding-top:30mm; }
+    @media screen { .papel.paginado { display:none; } }
+    @media print { #vista { display:none !important; } }
     /* Encabezado y pie: en pantalla son parte de la hoja; al imprimir se fijan y se repiten en cada hoja. */
     .enc { display:flex; justify-content:space-between; align-items:center; height:26mm; padding:6mm 14mm 0; background:#fff; }
     /* Medidas del modelo 492 (Excel al 88 %): GS 55,6 mm de ancho, Emdegys 53 mm. */
@@ -6979,6 +6989,67 @@ function generarHTMLDocumento(presu, rubros, firmante) {
     </table>
     <div class="pie"><img src="${PRES_PIE}" alt="GS Group - contacto"></div>
   </div>
+  <script>
+  // Vista en pantalla en hojas A4: reparte el contenido de .papel en hojas de 297 mm, cada una con membrete, pie y (en la tabla) la fila de títulos repetida. Si algo falla, queda .papel como estaba.
+  (function () {
+    function mm(n) { return n * 96 / 25.4; }
+    function paginar() {
+      try {
+        var papel = document.querySelector('.papel');
+        if (!papel || papel.classList.contains('paginado')) return;
+        var cuerpo = papel.querySelector('.cuerpo'), enc = papel.querySelector('.enc'), pie = papel.querySelector('.pie');
+        var vista = document.createElement('div'); vista.id = 'vista';
+        papel.parentNode.insertBefore(vista, papel);
+        var items = [], cn = cuerpo.children, i, j;
+        for (i = 0; i < cn.length; i++) {
+          if (cn[i].tagName === 'TABLE') {
+            var th = cn[i].querySelector('thead'), cg = cn[i].querySelector('colgroup'), trs = cn[i].querySelectorAll('tbody > tr');
+            for (j = 0; j < trs.length; j++) items.push({ fila: true, tabla: cn[i], thead: th, colg: cg, el: trs[j] });
+          } else items.push({ fila: false, el: cn[i] });
+        }
+        var TOPE = mm(297 - 23), hoja, c, tabla, tbody;
+        function nueva() {
+          hoja = document.createElement('div'); hoja.className = 'hoja-v';
+          hoja.appendChild(enc.cloneNode(true));
+          c = document.createElement('div'); c.className = 'cuerpo'; hoja.appendChild(c);
+          hoja.appendChild(pie.cloneNode(true));
+          vista.appendChild(hoja); tabla = null; tbody = null;
+        }
+        function poner(it) {
+          if (it.fila) {
+            if (!tabla) {
+              tabla = it.tabla.cloneNode(false);
+              if (it.colg) tabla.appendChild(it.colg.cloneNode(true));
+              if (it.thead) tabla.appendChild(it.thead.cloneNode(true));
+              tbody = document.createElement('tbody'); tabla.appendChild(tbody); c.appendChild(tabla);
+            }
+            tbody.appendChild(it.el.cloneNode(true));
+          } else { tabla = null; tbody = null; c.appendChild(it.el.cloneNode(true)); }
+        }
+        function sacar(it) {
+          if (it.fila) {
+            tbody.removeChild(tbody.lastChild);
+            if (!tbody.children.length) { c.removeChild(tabla); tabla = null; tbody = null; }
+          } else c.removeChild(c.lastChild);
+        }
+        nueva();
+        for (i = 0; i < items.length; i++) {
+          poner(items[i]);
+          if (c.offsetHeight > TOPE && c.children.length > 0 && !(c.children.length === 1 && (!tbody || tbody.children.length <= 1))) {
+            sacar(items[i]);
+            var arrastre = null;
+            if (items[i].fila && tbody && tbody.lastChild && tbody.lastChild.className === 'sec') { arrastre = tbody.lastChild; tbody.removeChild(arrastre); if (!tbody.children.length) { c.removeChild(tabla); tabla = null; tbody = null; } }
+            nueva();
+            if (arrastre) poner({ fila: true, tabla: items[i].tabla, thead: items[i].thead, colg: items[i].colg, el: arrastre });
+            poner(items[i]);
+          }
+        }
+        papel.classList.add('paginado');
+      } catch (e) { var v = document.getElementById('vista'); if (v) v.remove(); }
+    }
+    if (document.readyState === 'complete') paginar(); else window.addEventListener('load', paginar);
+  })();
+  <\/script>
   </body></html>`;
 }
 

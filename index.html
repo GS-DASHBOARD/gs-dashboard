@@ -457,7 +457,6 @@ tr:hover td{background:var(--bg)}
       <div class="nav-section">Activos y Mantenimiento</div>
       <button class="nav-item" onclick="nav(this,'activos')"><span class="nav-pip"></span>Activos</button>
       <button class="nav-item" onclick="nav(this,'mtto')"><span class="nav-pip"></span>Planes de Mantenimiento</button>
-      <button class="nav-item" onclick="nav(this,'planes-maestros')"><span class="nav-pip"></span>Planes Maestros</button>
       <button class="nav-item" onclick="nav(this,'ot')"><span class="nav-pip"></span>Órdenes de Trabajo</button>
       <button class="nav-item" onclick="nav(this,'ot-kanban')"><span class="nav-pip"></span>Kanban de OT</button>
       <button class="nav-item" onclick="nav(this,'confiabilidad')"><span class="nav-pip"></span>Disponibilidad y Confiabilidad</button>
@@ -1111,7 +1110,21 @@ tr:hover td{background:var(--bg)}
 
 <!-- PLANES DE MANTENIMIENTO -->
 <div class="page" id="page-mtto">
-  <div class="ph"><div><h1>Planes de Mantenimiento</h1><p>Rutinas preventivas y predictivas por activo</p></div></div>
+  <div class="ph"><div><h1>Planes de <span>Mantenimiento</span></h1><p>Un plan por tipo de equipo (ej. "Generadores diésel Cummins"): se carga una vez y se asigna a todos los activos que correspondan</p></div></div>
+  <div class="card">
+    <div class="card-ttl">Planes disponibles</div>
+    <div class="tbl-wrap"><table><thead><tr><th>Nombre</th><th>Categoría</th><th>Tareas</th><th></th></tr></thead><tbody id="tbl-planes-maestros"></tbody></table></div>
+  </div>
+  <div class="card" id="plan-maestro-detalle" style="display:none">
+    <div class="card-ttl" id="plan-maestro-titulo">Detalle del plan</div>
+    <div class="tbl-wrap"><table><thead><tr><th>Sistema</th><th>Acción</th><th>Contenido</th><th>Frecuencia</th><th>Especialista</th></tr></thead><tbody id="tbl-plan-maestro-tareas"></tbody></table></div>
+    <div class="card-ttl" style="margin-top:20px">Asignar este plan a activos</div>
+    <p style="color:var(--muted);margin:0 0 10px">Marcá los activos que comparten este tipo de equipo — cada uno arranca su propio historial de ejecución de tareas.</p>
+    <div class="tbl-wrap"><table><thead><tr><th></th><th>Código</th><th>Nombre</th><th>Categoría</th><th>Cliente</th><th>Ya asignado</th></tr></thead><tbody id="tbl-asignar-activos"></tbody></table></div>
+    <button class="btn" id="btn-asignar-plan" onclick="asignarPlanAActivosSeleccionados()" style="margin-top:12px">Asignar a los activos marcados</button>
+    <span id="asignar-plan-msg" style="margin-left:12px;color:var(--muted)"></span>
+  </div>
+  <div class="ph" style="margin-top:28px"><div><h2 style="margin:0;font-size:17px">Rutinas sueltas por activo</h2><p>Rutinas preventivas y predictivas cargadas a mano para un activo puntual, fuera de un plan</p></div></div>
   <div class="row-actions" id="mtto-actions" style="display:none"><button class="btn" onclick="toggleForm('mtto')">+ Nueva rutina</button></div>
   <div class="card" id="mtto-form" style="display:none">
     <div id="mtto-err" class="form-err" style="display:none"></div>
@@ -1126,24 +1139,6 @@ tr:hover td{background:var(--bg)}
     <button class="btn ghost" id="mtto-btn-cancelar" onclick="cancelarEdicionMtto()" style="display:none">Cancelar edición</button>
   </div>
   <div class="card"><div class="tbl-wrap"><table><thead><tr><th>Activo</th><th>Tipo</th><th>Frecuencia</th><th>Última ejecución</th><th>Próxima ejecución</th><th></th></tr></thead><tbody id="tbl-mtto"></tbody></table></div></div>
-</div>
-
-<!-- PLANES MAESTROS -->
-<div class="page" id="page-planes-maestros">
-  <div class="ph"><div><h1>Planes <span>Maestros</span></h1><p>Rutinas reutilizables por tipo de equipo (ej. "Generadores diésel Cummins") — se cargan una vez y se asignan a todos los activos que correspondan</p></div></div>
-  <div class="card">
-    <div class="card-ttl">Planes disponibles</div>
-    <div class="tbl-wrap"><table><thead><tr><th>Nombre</th><th>Categoría</th><th>Tareas</th><th></th></tr></thead><tbody id="tbl-planes-maestros"></tbody></table></div>
-  </div>
-  <div class="card" id="plan-maestro-detalle" style="display:none">
-    <div class="card-ttl" id="plan-maestro-titulo">Detalle del plan</div>
-    <div class="tbl-wrap"><table><thead><tr><th>Sistema</th><th>Acción</th><th>Contenido</th><th>Frecuencia</th><th>Especialista</th></tr></thead><tbody id="tbl-plan-maestro-tareas"></tbody></table></div>
-    <div class="card-ttl" style="margin-top:20px">Asignar este plan a activos</div>
-    <p style="color:var(--muted);margin:0 0 10px">Marcá los activos que comparten este tipo de equipo — cada uno arranca su propio historial de ejecución de tareas.</p>
-    <div class="tbl-wrap"><table><thead><tr><th></th><th>Código</th><th>Nombre</th><th>Categoría</th><th>Cliente</th><th>Ya asignado</th></tr></thead><tbody id="tbl-asignar-activos"></tbody></table></div>
-    <button class="btn" id="btn-asignar-plan" onclick="asignarPlanAActivosSeleccionados()" style="margin-top:12px">Asignar a los activos marcados</button>
-    <span id="asignar-plan-msg" style="margin-left:12px;color:var(--muted)"></span>
-  </div>
 </div>
 
 <!-- OT -->

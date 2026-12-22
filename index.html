@@ -2648,6 +2648,9 @@ async function cargarModulosGestion(clientes, proyectos, proyectoInfo, clienteNo
   poblarSelectsActivos(activos);
   window.ACTIVOS_CACHE = {}; (activos||[]).forEach(a => window.ACTIVOS_CACHE[a.id] = a);
   window.ACTIVOS_TODOS = activos || [];
+  // Costo de adquisición: vive aparte (activos_costos) porque el rol tecnico lee los activos pero no la plata.
+  const { data: costosActivos } = await sb.from('activos_costos').select('activo_id, costo_adquisicion');
+  window.ACTIVOS_COSTOS = {}; (costosActivos||[]).forEach(c => window.ACTIVOS_COSTOS[c.activo_id] = c.costo_adquisicion);
   window.CLIENTE_NOMBRE_CACHE = clienteNombre;
   if (window.ACTIVOS_TAB_CLIENTE === undefined) window.ACTIVOS_TAB_CLIENTE = 'TODOS';
   if (activos && activos.length > 0) {
@@ -3804,6 +3807,7 @@ function exportarActivosCSV() {
   const clienteNombre = window.CLIENTE_NOMBRE_CACHE || {};
   const filas = [ACTIVOS_CSV_COLUMNAS.join(',')].concat(filtrados.map(a => ACTIVOS_CSV_COLUMNAS.map(col => {
     if (col === 'cliente') return celdaCSV(a.cliente_id ? (clienteNombre[a.cliente_id] || a.cliente_id) : '');
+    if (col === 'costo_adquisicion') return celdaCSV((window.ACTIVOS_COSTOS || {})[a.id]);
     return celdaCSV(a[col]);
   }).join(',')));
   descargarCSV('activos_export_' + new Date().toISOString().slice(0,10) + '.csv', filas);
@@ -3824,8 +3828,9 @@ async function importarActivosCSV(event) {
   const clientePorNombre = {};
   (window.CLIENTES || []).forEach(c => { clientePorNombre[(c.nombre||'').trim().toLowerCase()] = c.id; });
 
-  const numericos = ['vida_util_estimada_meses', 'costo_adquisicion'];
+  const numericos = ['vida_util_estimada_meses'];
   const validos = [];
+  const costosCSV = [];
   const errores = [];
 
   filas.forEach((fila, i) => {
@@ -3845,6 +3850,12 @@ async function importarActivosCSV(event) {
     ACTIVOS_CSV_COLUMNAS.forEach(col => {
       if (col === 'cliente' || col === 'nombre') return;
       let v = get(col);
+      // El costo de adquisición va a su tabla aparte (activos_costos), no a activos.
+      if (col === 'costo_adquisicion') {
+        const costo = v === '' ? null : (Number(v.replace(',', '.')) || null);
+        if (costo !== null) costosCSV.push({ activo_id: payload.id, costo_adquisicion: costo });
+        return;
+      }
       if (v === '') { if (col === 'estado') return; payload[col] = null; return; }
       if (numericos.includes(col)) v = Number(v.replace(',', '.')) || null;
       payload[col] = v;
@@ -3857,6 +3868,10 @@ async function importarActivosCSV(event) {
   if (validos.length > 0) {
     const { error } = await sb.from('activos').insert(validos);
     if (error) errorInsert = error.message; else insertados = validos.length;
+    if (!errorInsert && costosCSV.length > 0) {
+      const { error: errCostos } = await sb.from('activos_costos').insert(costosCSV);
+      if (errCostos) errorInsert = 'Los activos se cargaron, pero no se pudieron guardar los costos de adquisición: ' + errCostos.message;
+    }
   }
 
   reporteEl.style.display = 'block';
@@ -3916,16 +3931,26 @@ async function crearActivo() {
   const ficha_tecnica = leerFichaTecnicaDelForm();
   const payload = { nombre, tipo_instalacion: tipo_instalacion||null, categoria: categoria||null, categoria_id, ficha_tecnica, cliente_id, proyecto_id, ubicacion: ubicacion||null, ubicacion_id, codigo: codigo||null,
     marca: marca||null, modelo: modelo||null, numero_serie: numero_serie||null, fecha_fabricacion, fecha_compra,
-    fecha_instalacion, vida_util_estimada_meses, costo_adquisicion, garantia_hasta, criticidad, estado };
+    fecha_instalacion, vida_util_estimada_meses, garantia_hasta, criticidad, estado };
+  let activoIdGuardado = EDITANDO_ACT_ID;
   if (EDITANDO_ACT_ID) {
     const { error } = await sb.from('activos').update(payload).eq('id', EDITANDO_ACT_ID);
     if (error) return showErr('activos', error.message);
   } else {
     const id = 'ACT-' + Date.now();
+    activoIdGuardado = id;
     const { error } = await sb.from('activos').insert({ id, ...payload });
     if (error) return showErr('activos', error.message);
   }
+  const { error: errCosto } = await guardarCostoActivo(activoIdGuardado, costo_adquisicion);
+  if (errCosto) alert('El activo se guardó, pero no se pudo guardar el costo de adquisición: ' + errCosto.message);
   await cargarTodo();
+}
+
+// Costo de adquisición en tabla aparte (activos_costos): null = sin costo cargado.
+async function guardarCostoActivo(activoId, costo) {
+  if (costo === null || costo === undefined) return await sb.from('activos_costos').delete().eq('activo_id', activoId);
+  return await sb.from('activos_costos').upsert({ activo_id: activoId, costo_adquisicion: costo, updated_at: new Date().toISOString() }, { onConflict: 'activo_id' });
 }
 
 function editarActivo(a) {
@@ -3944,7 +3969,7 @@ function editarActivo(a) {
   document.getElementById('act-fecha-compra').value = a.fecha_compra || '';
   document.getElementById('act-fecha-inst').value = a.fecha_instalacion || '';
   document.getElementById('act-vida-util').value = a.vida_util_estimada_meses || '';
-  document.getElementById('act-costo').value = a.costo_adquisicion || '';
+  document.getElementById('act-costo').value = (window.ACTIVOS_COSTOS || {})[a.id] || '';
   document.getElementById('act-garantia').value = a.garantia_hasta || '';
   document.getElementById('act-criticidad').value = a.criticidad || 'Media';
   document.getElementById('act-estado').value = a.estado || 'ACTIVO';
@@ -3981,6 +4006,11 @@ function verFichaActivo(id) {
 
 async function mostrarFichaActivo(id) {
   const { data: a } = await sb.from('activos').select('*, clientes(nombre), proyectos(nombre)').eq('id', id).single();
+  // Costo de adquisición: tabla aparte; para el rol tecnico no vuelve nada (no ve plata).
+  if (a) {
+    const { data: ac } = await sb.from('activos_costos').select('costo_adquisicion').eq('activo_id', id).maybeSingle();
+    a.costo_adquisicion = ac ? ac.costo_adquisicion : null;
+  }
   if (!a) return;
   const { data: mttos } = await sb.from('planes_mtto').select('*').eq('activo_id', id).order('proxima_ejecucion');
   const { data: ots } = await sb.from('ordenes_trabajo').select('*, codigos_falla(problema)').eq('activo_id', id).order('fecha_apertura', { ascending:false });
@@ -4971,10 +5001,18 @@ async function confirmarCierreOTPreventiva() {
   if (window.CERRANDO_OT_REPUESTOS && window.CERRANDO_OT_REPUESTOS.length > 0) {
     const filas = window.CERRANDO_OT_REPUESTOS.map((r, idx) => ({
       id: 'OTREP-' + otId + '-' + idx + '-' + Date.now(),
-      ot_id: otId, repuesto_id: r.repuesto_id, cantidad: r.cantidad, costo_unitario: r.costo_unitario,
+      ot_id: otId, repuesto_id: r.repuesto_id, cantidad: r.cantidad,
     }));
     const { error: errorRep } = await sb.from('ot_repuestos_usados').insert(filas);
     if (errorRep) { alert('Las tareas se guardaron, pero no se pudieron registrar los repuestos (¿stock insuficiente?): ' + errorRep.message); return; }
+    // El costo unitario va a su tabla aparte (ot_repuestos_costos): el rol tecnico lee los repuestos usados pero no la plata.
+    const costosRep = window.CERRANDO_OT_REPUESTOS
+      .map((r, idx) => ({ uso_id: filas[idx].id, costo_unitario: r.costo_unitario }))
+      .filter(c => c.costo_unitario !== null && c.costo_unitario !== undefined && !isNaN(c.costo_unitario));
+    if (costosRep.length > 0) {
+      const { error: errorCosto } = await sb.from('ot_repuestos_costos').insert(costosRep);
+      if (errorCosto) alert('Los repuestos se registraron, pero no se pudieron guardar sus costos: ' + errorCosto.message);
+    }
   }
 
   const certificaFirma = firmaPropiaHecha('firmas-cierre-prev') ? { certificado_por: nombrePropioFirma(), certificado_fecha: new Date().toISOString() } : {};
